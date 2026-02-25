@@ -1,0 +1,11 @@
+--- a/utils/show.c	1970-01-01 00:00:00.000000000 +0000
++++ b/utils/show.c	1970-01-01 00:00:00.000000000 +0000
+@@ -26,6 +26,8 @@
+ #include <libtransmission/web.h> /* tr_webGetResponseStr () */
+ #include <libtransmission/variant.h>
+ #include <libtransmission/version.h>
++#include <libtransmission/base32.h>
++#include <openssl/sha.h>
+ 
+ #define MY_NAME "transmission-show"
+ #define TIMEOUT_SECS 30

@@ -1,0 +1,52 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+===== patch (i2p-libtransmission_session-h.diff) ======
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.84 - transmission-2.94
+Date: 2018-06-25 01:00 UTC
+=======================================================
+--- a/libtransmission/session.h
++++ b/libtransmission/session.h
+@@ -108,6 +108,7 @@
+     bool                         isUTPEnabled;
+     bool                         isLPDEnabled;
+     bool                         isBlocklistEnabled;
++    bool                         isI2PEnabled;
+     bool                         isPrefetchEnabled;
+     bool                         isTorrentDoneScriptEnabled;
+     bool                         isClosing;
+@@ -153,6 +154,10 @@
+ 
+     int                          uploadSlotsPerTorrent;
+ 
++    int                          I2PProxyPort;
++    int                          I2PBobPort;
++    int                          I2PTunnelMode;
++
+     /* The UDP sockets used for the DHT and uTP. */
+     tr_port                      udp_port;
+     int                          udp_socket;
+@@ -189,6 +194,8 @@
+     char *                       torrentDir;
+     char *                       incompleteDir;
+ 
++    char *                       I2PRouter;
++
+     char *                       blocklist_url;
+ 
+     struct tr_device_info *      downloadDir;
+@@ -197,6 +204,7 @@
+     struct tr_peerMgr *          peerMgr;
+     struct tr_shared *           shared;
+ 
++    struct tr_i2p_tunnel *       tunnel;
+     struct tr_cache *            cache;
+ 
+     struct tr_lock *             lock;

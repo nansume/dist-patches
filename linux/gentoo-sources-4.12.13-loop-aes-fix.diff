@@ -1,0 +1,72 @@
+Author: Artem Slepnev "Shellgen"
+Description: loop-aes fix
+Ver: >=gentoo-sources-4.12.13
+Date: 2018-03-25 14:37 UTC
+==============================================================
+--- a/drivers/block/loop.c	1970-01-01 00:00:00.000000000 +0000
++++ b/drivers/block/loop.c	1970-01-01 00:00:00.000000000 +0000
+@@ -1096,12 +1096,9 @@
+ 	if ((unsigned int) info->lo_encrypt_key_size > LO_KEY_SIZE)
+ 		return -EINVAL;
+ 
+-	/* I/O need to be drained during transfer transition */
+-	blk_mq_freeze_queue(lo->lo_queue);
+-
+ 	err = loop_release_xfer(lo);
+ 	if (err)
+-		goto exit;
++		return err;
+ 
+ 	if (info->lo_encrypt_type) {
+ 		unsigned int type = info->lo_encrypt_type;
+@@ -1116,14 +1113,12 @@
+ 
+ 	err = loop_init_xfer(lo, xfer, info);
+ 	if (err)
+-		goto exit;
++		return err;
+ 
+ 	if (lo->lo_offset != info->lo_offset ||
+ 	    lo->lo_sizelimit != info->lo_sizelimit)
+-		if (figure_loop_size(lo, info->lo_offset, info->lo_sizelimit)) {
+-			err = -EFBIG;
+-			goto exit;
+-		}
++		if (figure_loop_size(lo, info->lo_offset, info->lo_sizelimit))
++			return -EFBIG;
+ 
+ 	loop_config_discard(lo);
+ 
+@@ -1141,6 +1136,13 @@
+ 	     (info->lo_flags & LO_FLAGS_AUTOCLEAR))
+ 		lo->lo_flags ^= LO_FLAGS_AUTOCLEAR;
+ 
++	if ((info->lo_flags & LO_FLAGS_PARTSCAN) &&
++	     !(lo->lo_flags & LO_FLAGS_PARTSCAN)) {
++		lo->lo_flags |= LO_FLAGS_PARTSCAN;
++		lo->lo_disk->flags &= ~GENHD_FL_NO_PART_SCAN;
++		loop_reread_partitions(lo, lo->lo_device);
++	}
++
+ 	lo->lo_encrypt_key_size = info->lo_encrypt_key_size;
+ 	lo->lo_init[0] = info->lo_init[0];
+ 	lo->lo_init[1] = info->lo_init[1];
+@@ -1153,17 +1155,7 @@
+ 	/* update dio if lo_offset or transfer is changed */
+ 	__loop_update_dio(lo, lo->use_dio);
+ 
+- exit:
+-	blk_mq_unfreeze_queue(lo->lo_queue);
+-
+-	if (!err && (info->lo_flags & LO_FLAGS_PARTSCAN) &&
+-	     !(lo->lo_flags & LO_FLAGS_PARTSCAN)) {
+-		lo->lo_flags |= LO_FLAGS_PARTSCAN;
+-		lo->lo_disk->flags &= ~GENHD_FL_NO_PART_SCAN;
+-		loop_reread_partitions(lo, lo->lo_device);
+-	}
+-
+-	return err;
++	return 0;
+ }
+ 
+ static int

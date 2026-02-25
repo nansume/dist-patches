@@ -1,0 +1,76 @@
+--- a/libtransmission/Makefile.in
++++ b/libtransmission/Makefile.in
+@@ -114,13 +114,13 @@
+ libtransmission_a_LIBADD =
+ am_libtransmission_a_OBJECTS = announcer.$(OBJEXT) \
+ 	announcer-http.$(OBJEXT) announcer-udp.$(OBJEXT) \
+-	bandwidth.$(OBJEXT) bitfield.$(OBJEXT) blocklist.$(OBJEXT) \
++	bandwidth.$(OBJEXT) base32.$(OBJEXT) bitfield.$(OBJEXT) blocklist.$(OBJEXT) \
+ 	cache.$(OBJEXT) clients.$(OBJEXT) completion.$(OBJEXT) \
+ 	ConvertUTF.$(OBJEXT) crypto.$(OBJEXT) fdlimit.$(OBJEXT) \
+ 	handshake.$(OBJEXT) history.$(OBJEXT) inout.$(OBJEXT) \
+ 	list.$(OBJEXT) log.$(OBJEXT) magnet.$(OBJEXT) \
+ 	makemeta.$(OBJEXT) metainfo.$(OBJEXT) natpmp.$(OBJEXT) \
+-	net.$(OBJEXT) peer-io.$(OBJEXT) peer-mgr.$(OBJEXT) \
++	net.$(OBJEXT) neti2p.$(OBJEXT) peer-io.$(OBJEXT) peer-mgr.$(OBJEXT) \
+ 	peer-msgs.$(OBJEXT) platform.$(OBJEXT) \
+ 	platform-quota.$(OBJEXT) port-forwarding.$(OBJEXT) \
+ 	ptrarray.$(OBJEXT) quark.$(OBJEXT) resume.$(OBJEXT) \
+@@ -144,7 +144,8 @@
+ am__objects_1 = libtransmission-test.$(OBJEXT)
+ am_bitfield_test_OBJECTS = bitfield-test.$(OBJEXT) $(am__objects_1)
+ bitfield_test_OBJECTS = $(am_bitfield_test_OBJECTS)
+-am__DEPENDENCIES_1 = ./libtransmission.a
++am__DEPENDENCIES_1 = ./libtransmission.a \
++	$(top_builddir)/third-party/libbob/libbob.a
+ bitfield_test_DEPENDENCIES = $(am__DEPENDENCIES_1)
+ AM_V_lt = $(am__v_lt_@AM_V@)
+ am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
+@@ -740,6 +741,7 @@
+   announcer-http.c \
+   announcer-udp.c \
+   bandwidth.c \
++  base32.c \
+   bitfield.c \
+   blocklist.c \
+   cache.c \
+@@ -758,6 +760,7 @@
+   metainfo.c \
+   natpmp.c \
+   net.c \
++  neti2p.c \
+   peer-io.c \
+   peer-mgr.c \
+   peer-msgs.c \
+@@ -794,6 +797,7 @@
+   announcer.h \
+   announcer-common.h \
+   bandwidth.h \
++  base32.h \
+   bitfield.h \
+   blocklist.h \
+   cache.h \
+@@ -852,6 +856,7 @@
+ 
+ apps_ldadd = \
+   ./libtransmission.a  \
++  $(top_builddir)/third-party/libbob/libbob.a \
+   @LIBUPNP_LIBS@ \
+   @LIBNATPMP_LIBS@ \
+   @INTLLIBS@ \
+@@ -1039,6 +1044,7 @@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/announcer-udp.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/announcer.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bandwidth.Po@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/base32.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bitfield-test.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bitfield.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/blocklist-test.Po@am__quote@
+@@ -1065,6 +1071,7 @@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/move-test.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/natpmp.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/net.Po@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/neti2p.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/peer-io.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/peer-mgr.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/peer-msgs-test.Po@am__quote@

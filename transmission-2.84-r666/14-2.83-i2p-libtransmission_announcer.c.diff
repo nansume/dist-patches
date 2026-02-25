@@ -1,0 +1,57 @@
+--- a/libtransmission/announcer.c
++++ b/libtransmission/announcer.c
+@@ -61,7 +61,7 @@
+     MAX_CONCURRENT_TASKS = 48,
+ 
+     /* the value of the 'numwant' argument passed in tracker requests. */
+-    NUMWANT = 80,
++    NUMWANT = 16,  //16 FOR I2P, Normal is 80
+ 
+     UPKEEP_INTERVAL_SECS = 1,
+ 
+@@ -231,6 +231,8 @@
+ 
+     tr_urlParse (url, -1, &scheme, &host, &port, NULL);
+     ret = tr_strdup_printf ("%s://%s:%d", (scheme?scheme:"invalid"), (host?host:"invalid"), port);
++    if (tracker_is_on_i2p(url) == true)
++        ret = tr_strdup_printf ("%s://%s", (scheme?scheme:"invalid"), (host?host:"invalid"));
+ 
+     tr_free (host);
+     tr_free (scheme);
+@@ -1034,6 +1036,7 @@
+                       "tracker_id_str:%s "
+                       "pex:%"TR_PRIuSIZE" "
+                       "pex6:%"TR_PRIuSIZE" "
++                      "pexi2p:%"TR_PRIuSIZE" "
+                       "err:%s "
+                       "warn:%s",
+                     (int)response->did_connect,
+@@ -1046,6 +1049,7 @@
+                       response->tracker_id_str ? response->tracker_id_str : "none",
+                       response->pex_count,
+                       response->pex6_count,
++                      response->pexi2p_count,
+                       response->errmsg ? response->errmsg : "none",
+                       response->warning ? response->warning : "none");
+ 
+@@ -1141,6 +1145,10 @@
+                 publishPeersPex (tier, seeders, leechers,
+                                  response->pex6, response->pex6_count);
+ 
++            if (response->pexi2p_count > 0)
++                publishPeersPex (tier, seeders, leechers,
++                                 response->pexi2p, response->pexi2p_count);
++
+             tier->isRunning = data->isRunningOnSuccess;
+ 
+             /* if the tracker included scrape fields in its announce response,
+@@ -1161,7 +1169,8 @@
+ 
+             tier->lastAnnounceSucceeded = true;
+             tier->lastAnnouncePeerCount = response->pex_count
+-                                        + response->pex6_count;
++                                        + response->pex6_count
++                                        + response->pexi2p_count;
+ 
+             if (isStopped)
+             {

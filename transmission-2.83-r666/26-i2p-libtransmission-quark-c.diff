@@ -1,0 +1,24 @@
+--- a/libtransmission/quark.c	1970-01-01 00:00:00.000000000 +0000
++++ b/libtransmission/quark.c	1970-01-01 00:00:00.000000000 +0000
+@@ -130,6 +130,13 @@
+   { "haveValid", 9 },
+   { "honorsSessionLimits", 19 },
+   { "host", 4 },
++  { "i2p-bob-port", 12 },
++  { "i2p-enabled", 11 },
++  { "i2p-proxy-port", 14 },
++  { "i2p-router", 10 },
++  { "i2p-tunnel-mode", 15 },
++  { "i2p_dht", 7 },
++  { "i2p_pex", 7 },
+   { "id", 2 },
+   { "idle-limit", 10 },
+   { "idle-mode", 9 },
+@@ -288,6 +295,7 @@
+   { "rpc-version-minimum", 19 },
+   { "rpc-whitelist", 13 },
+   { "rpc-whitelist-enabled", 21 },
++  { "rport", 5 },
+   { "scrape", 6 },
+   { "scrape-paused-torrents-enabled", 30 },
+   { "scrapeState", 11 },

@@ -1,0 +1,32 @@
+======== original (transmission-i2p) ============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=================================================
+
+========= patch (i2p-configure-ac.diff) =========
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.82 - transmission-2.94
+Date: 2018-06-25 23:38 UTC
+=================================================
+--- a/configure.ac
++++ b/configure.ac
+@@ -115,6 +115,7 @@
+ fi
+ 
+ AC_SEARCH_LIBS(cos, [m])
++AC_SEARCH_LIBS([bob_create_context], [bob])
+ AC_SEARCH_LIBS([socket], [socket net])
+ AC_SEARCH_LIBS([gethostbyname], [nsl bind])
+ PKG_CHECK_MODULES(OPENSSL, [openssl >= $OPENSSL_MINIMUM], , [CHECK_SSL()])
+@@ -509,6 +511,7 @@
+                  libtransmission/Makefile
+                  utils/Makefile
+                  third-party/Makefile
++                 third-party/libbob/Makefile
+                  third-party/dht/Makefile
+                  third-party/libutp/Makefile
+                  third-party/libnatpmp/Makefile

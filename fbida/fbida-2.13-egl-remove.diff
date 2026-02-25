@@ -1,0 +1,35 @@
+======================= original patch ============================
+Author: ?
+Description: egl remove
+Date: 2015-09-01 01:01 UTC
+===================================================================
+
+=================== patch (egl-remove.patch) ======================
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: egl remove
+Ver: <=fbida-2.13
+Date: 2016-01-01 01:01 UTC
+===================================================================
+--- a/gfx.h	1970-01-01 00:00:00.000000000 +0000
++++ b/gfx.h	1970-01-01 00:00:00.000000000 +0000
+@@ -1,8 +1,6 @@
+ #include <stdbool.h>
+ #include <inttypes.h>
+ 
+-#include <epoxy/egl.h>
+-
+ typedef struct gfxstate gfxstate;
+ 
+ struct gfxstate {
+@@ -17,11 +15,6 @@
+     uint32_t rlen, glen, blen, tlen;
+     uint32_t roff, goff, boff, toff;
+ 
+-    /* egl */
+-    EGLDisplay dpy;
+-    EGLContext ctx;
+-    EGLSurface surface;
+-
+     /* calls */
+     void (*restore_display)(void);
+     void (*cleanup_display)(void);

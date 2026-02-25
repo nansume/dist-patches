@@ -1,0 +1,10 @@
+--- a/utils/Makefile.am	1970-01-01 00:00:00.000000000 +0000
++++ b/utils/Makefile.am	1970-01-01 00:00:00.000000000 +0000
+@@ -26,6 +26,7 @@
+ 
+ transmission_create_LDADD = \
+     $(top_builddir)/libtransmission/libtransmission.a \
++    $(top_builddir)/third-party/libbob/libbob.a \
+     @LIBUPNP_LIBS@ \
+     @LIBNATPMP_LIBS@ \
+     @INTLLIBS@ \

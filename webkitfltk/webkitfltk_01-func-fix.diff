@@ -1,0 +1,11 @@
+--- a/Source/WebCore/loader/ResourceLoader.h
++++ b/Source/WebCore/loader/ResourceLoader.h
+@@ -98,7 +98,7 @@
+     virtual bool isSubresourceLoader();
+ 
+     virtual void willSendRequest(ResourceRequest&, const ResourceResponse& redirectResponse);
+-    virtual void willSendRequest(ResourceRequest&&, const ResourceResponse& redirectResponse, std::function<void(ResourceRequest&)> callback);
++    virtual void willSendRequest(ResourceRequest&&, const ResourceResponse& redirectResponse, std::tr1::function<void(ResourceRequest&)> callback);
+     virtual void didSendData(unsigned long long bytesSent, unsigned long long totalBytesToBeSent);
+     virtual void didReceiveResponse(const ResourceResponse&);
+     virtual void didReceiveData(const char*, unsigned, long long encodedDataLength, DataPayloadType);

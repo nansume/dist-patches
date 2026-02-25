@@ -1,0 +1,26 @@
+Author: Artem Slepnev "Shellgen"
+Description: add support - ebuild user hooks
+Ver: =portage-2.3.67
+Date: 2019-07-14 20:04 UTC
+==============================================================
+--- a/bin/ebuild.sh  1970-01-01 00:00:00.000000000 +0000
++++ b/bin/ebuild.sh  2019-07-14 20:04:54.466259425 +0000
+@@ -2,6 +2,18 @@
+ # Copyright 1999-2018 Gentoo Foundation
+ # Distributed under the terms of the GNU General Public License v2
+ 
++# custom hooks ebuild.sh
++if ! [[ ${OVERLAY_DIR-} ]]; then
++   mapfile -ts 1 -n 1 OVERLAY_CONFIG < ${PORTAGE_CONFIGROOT%/}/etc/portage/repos.conf/local.conf
++   declare OVERLAY_DIR=${OVERLAY_CONFIG[0]#location = /}
++   unset -v OVERLAY_CONFIG
++fi
++if [[ ${OVERLAY_DIR-} ]]; then
++   if [[ -r ${PORTAGE_CONFIGROOT%/}/$OVERLAY_DIR/profiles/ebuild_hooks.sh ]] ; then
++      source ${PORTAGE_CONFIGROOT%/}/$OVERLAY_DIR/profiles/ebuild_hooks.sh
++   fi
++fi
++
+ # Prevent aliases from causing portage to act inappropriately.
+ # Make sure it's before everything so we don't mess aliases that follow.
+ unalias -a

@@ -1,0 +1,71 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-libtransmission_announcer.c.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.90 - transmission-2.94
+Date: 2018-06-20 01:00 UTC
+=======================================================
+--- a/libtransmission/announcer.c
++++ b/libtransmission/announcer.c
+@@ -61,7 +61,7 @@
+     MAX_CONCURRENT_TASKS = 48,
+ 
+     /* the value of the 'numwant' argument passed in tracker requests. */
+-    NUMWANT = 80,
++    NUMWANT = 16,
+ 
+     UPKEEP_INTERVAL_SECS = 1,
+ 
+@@ -231,6 +231,8 @@
+ 
+     tr_urlParse (url, TR_BAD_SIZE, &scheme, &host, &port, NULL);
+     ret = tr_strdup_printf ("%s://%s:%d", (scheme?scheme:"invalid"), (host?host:"invalid"), port);
++    if (tracker_is_on_i2p(url) == true)
++        ret = tr_strdup_printf ("%s://%s", (scheme?scheme:"invalid"), (host?host:"invalid"));
+ 
+     tr_free (host);
+     tr_free (scheme);
+@@ -1034,6 +1036,7 @@
+                       "tracker_id_str:%s "
+                       "pex:%zu "
+                       "pex6:%zu "
++                      "pexi2p:%zu "
+                       "err:%s "
+                       "warn:%s",
+                     (int)response->did_connect,
+@@ -1046,6 +1049,7 @@
+                       response->tracker_id_str ? response->tracker_id_str : "none",
+                       response->pex_count,
+                       response->pex6_count,
++                      response->pexi2p_count,
+                       response->errmsg ? response->errmsg : "none",
+                       response->warning ? response->warning : "none");
+ 
+@@ -1141,6 +1145,10 @@
+                 publishPeersPex (tier, seeders, leechers,
+                                  response->pex6, response->pex6_count);
+ 
++            if (response->pexi2p_count > 0)
++                publishPeersPex (tier, seeders, leechers,
++                                 response->pexi2p, response->pexi2p_count);
++
+             tier->isRunning = data->isRunningOnSuccess;
+ 
+             /* if the tracker included scrape fields in its announce response,
+@@ -1161,7 +1169,8 @@
+ 
+             tier->lastAnnounceSucceeded = true;
+             tier->lastAnnouncePeerCount = response->pex_count
+-                                        + response->pex6_count;
++                                        + response->pex6_count
++                                        + response->pexi2p_count;
+ 
+             if (isStopped)
+             {

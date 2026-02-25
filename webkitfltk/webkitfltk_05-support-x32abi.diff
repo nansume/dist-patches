@@ -1,0 +1,18 @@
+Description: no work! - required to fix correction (webkitfltk-0.5.1)
+Date: 2018-03-25 01:00 UTC
+==============================================================
+--- a/Source/JavaScriptCore/assembler/MacroAssembler.h
++++ b/Source/JavaScriptCore/assembler/MacroAssembler.h
+@@ -1046,11 +1046,7 @@
+         switch (value) {
+         case 0xffff:
+         case 0xffffff:
+-        case 0xffffffffL:
+-        case 0xffffffffffL:
+-        case 0xffffffffffffL:
+-        case 0xffffffffffffffL:
+-        case 0xffffffffffffffffL:
++        case 0xffffffff:
+             return false;
+         default: {
+             if (value <= 0xff)

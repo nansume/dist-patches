@@ -1,0 +1,90 @@
+=========== original patch (gtk+-2.18.9-libpng15.diff) ============
+Author: 7shi
+Date: 2012-05-03 15:17:59 +0900
+https://gist.github.com/7shi/2583844/raw/2ceecd1bda9645b7c056a418f381d1001184a5a7/gtk+-2.18.9-libpng15.diff
+===================================================================
+
+=============== patch (gtk+-2.18.7-libpng16.diff) ================
+Fix: update patch
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: libpng16 (jmpbuf) - fix
+Date: 2018-01-01 01:01 UTC
+===================================================================
+--- a/configure
++++ b/configure
+@@ -26793,14 +26793,14 @@
+ fi
+ 
+   if test x$with_libpng != xno && test -z "$LIBPNG"; then
+-    { $as_echo "$as_me:$LINENO: checking for libpng12" >&5
+-$as_echo_n "checking for libpng12... " >&6; }
+-    if $PKG_CONFIG --exists libpng12 ; then
++    { $as_echo "$as_me:$LINENO: checking for libpng16" >&5
++$as_echo_n "checking for libpng16... " >&6; }
++    if $PKG_CONFIG --exists libpng16 ; then
+         { $as_echo "$as_me:$LINENO: result: yes" >&5
+ $as_echo "yes" >&6; }
+         PNG='png'
+-	PNG_DEP_CFLAGS_PACKAGES=libpng12
+-	LIBPNG=`$PKG_CONFIG --libs libpng12`
++	PNG_DEP_CFLAGS_PACKAGES=libpng16
++	LIBPNG=`$PKG_CONFIG --libs libpng16`
+     else
+       { $as_echo "$as_me:$LINENO: result: no" >&5
+ $as_echo "no" >&6; }
+--- a/gdk-pixbuf/io-png.c
++++ b/gdk-pixbuf/io-png.c
+@@ -184,7 +184,7 @@
+                              error_msg);
+         }
+ 
+-        longjmp (png_save_ptr->jmpbuf, 1);
++        png_longjmp (png_save_ptr, 1);
+ }
+ 
+ static void
+@@ -282,7 +282,7 @@
+ 		return NULL;
+ 	}
+ 
+-	if (setjmp (png_ptr->jmpbuf)) {
++	if (setjmp (png_jmpbuf(png_ptr))) {
+ 	    	g_free (rows);
+ 
+ 		if (pixbuf)
+@@ -442,7 +442,7 @@
+                 return NULL;
+         }
+         
+-	if (setjmp (lc->png_read_ptr->jmpbuf)) {
++	if (setjmp (png_jmpbuf(lc->png_read_ptr))) {
+ 		if (lc->png_info_ptr)
+ 			png_destroy_read_struct(&lc->png_read_ptr, NULL, NULL);
+                 g_free(lc);
+@@ -514,7 +514,7 @@
+         lc->error = error;
+         
+         /* Invokes our callbacks as needed */
+-	if (setjmp (lc->png_read_ptr->jmpbuf)) {
++	if (setjmp (png_jmpbuf(lc->png_read_ptr))) {
+                 lc->error = NULL;
+ 		return FALSE;
+ 	} else {
+@@ -734,7 +734,7 @@
+                              error_msg);
+         }
+ 
+-        longjmp (png_read_ptr->jmpbuf, 1);
++        png_longjmp (png_read_ptr, 1);
+ }
+ 
+ static void
+@@ -924,7 +924,7 @@
+ 	       success = FALSE;
+ 	       goto cleanup;
+        }
+-       if (setjmp (png_ptr->jmpbuf)) {
++       if (setjmp (png_jmpbuf(png_ptr))) {
+ 	       success = FALSE;
+ 	       goto cleanup;
+        }

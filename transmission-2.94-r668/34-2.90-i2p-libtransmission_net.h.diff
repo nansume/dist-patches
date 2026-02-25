@@ -1,0 +1,58 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-libtransmission_net.h.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.90 - transmission-2.94
+Date: 2018-06-20 01:00 UTC
+=======================================================
+--- a/libtransmission/net.h
++++ b/libtransmission/net.h
+@@ -29,6 +29,8 @@
+ #ifndef _TR_NET_H_
+ #define _TR_NET_H_
+ 
++#include <libbob/bob.h>
++#include <assert.h>
+ #ifdef _WIN32
+  #include <inttypes.h>
+  #include <ws2tcpip.h>
+@@ -79,10 +81,15 @@
+ *****
+ ****/
+ 
++typedef struct inI2P_addr {
++    _bob_base64_key_t addr;
++} inI2P_addr;
++
+ typedef enum tr_address_type
+ {
+     TR_AF_INET,
+     TR_AF_INET6,
++    TR_AF_INETI2P,
+     NUM_TR_AF_INET_TYPES
+ }
+ tr_address_type;
+@@ -95,6 +102,7 @@
+          * since we can't use C99 designated initializers */
+         struct in6_addr addr6;
+         struct in_addr  addr4;
++        struct inI2P_addr addrI2P;
+     } addr;
+ } tr_address;
+ 
+@@ -123,7 +131,7 @@
+ static inline bool
+ tr_address_is_valid (const tr_address * a)
+ {
+-    return (a != NULL) && (a->type==TR_AF_INET || a->type==TR_AF_INET6);
++    return (a != NULL) && (a->type==TR_AF_INET || a->type==TR_AF_INET6 || a->type==TR_AF_INETI2P);
+ }
+ 
+ /***********************************************************************

@@ -1,0 +1,25 @@
+=============== original (transmission-i2p) ===============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+===========================================================
+
+====== patch (i2p-libtransmission-handshake-c.diff) =======
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.82 - transmission-2.94
+Date: 2018-06-20 00:22 UTC
+===========================================================
+--- a/libtransmission/handshake.c
++++ b/libtransmission/handshake.c
+@@ -607,6 +607,8 @@
+   pstrlen = evbuffer_pullup (inbuf, 1)[0]; /* peek, don't read. We may be
+                                               handing inbuf to AWAITING_YA */
+ 
++  printf("%s\n",(char*)inbuf);
++
+   if (pstrlen == 19) /* unencrypted */
+     {
+       tr_peerIoSetEncryption (handshake->io, PEER_ENCRYPTION_NONE);

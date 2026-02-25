@@ -1,0 +1,33 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-configure.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.90 - transmission-2.94
+Date: 2018-06-20 01:00 UTC
+=======================================================
+--- a/configure
++++ b/configure
+@@ -21499,7 +21499,7 @@
+ 
+ 
+ 
+-ac_config_files="$ac_config_files Makefile transmission-gtk.spec cli/Makefile daemon/Makefile extras/Makefile libtransmission/Makefile utils/Makefile third-party/Makefile third-party/dht/Makefile third-party/libb64/Makefile third-party/libutp/Makefile third-party/libnatpmp/Makefile third-party/miniupnp/Makefile macosx/Makefile gtk/Makefile gtk/icons/Makefile qt/config.pri web/Makefile web/images/Makefile web/style/Makefile web/style/jqueryui/Makefile web/style/jqueryui/images/Makefile web/style/transmission/Makefile web/style/transmission/images/Makefile web/style/transmission/images/buttons/Makefile web/javascript/Makefile web/javascript/jquery/Makefile po/Makefile.in"
++ac_config_files="$ac_config_files Makefile transmission-gtk.spec cli/Makefile daemon/Makefile extras/Makefile libtransmission/Makefile utils/Makefile third-party/Makefile third-party/libbob/Makefile third-party/dht/Makefile third-party/libb64/Makefile third-party/libutp/Makefile third-party/libnatpmp/Makefile third-party/miniupnp/Makefile macosx/Makefile gtk/Makefile gtk/icons/Makefile qt/config.pri web/Makefile web/images/Makefile web/style/Makefile web/style/jqueryui/Makefile web/style/jqueryui/images/Makefile web/style/transmission/Makefile web/style/transmission/images/Makefile web/style/transmission/images/buttons/Makefile web/javascript/Makefile web/javascript/jquery/Makefile po/Makefile.in"
+ 
+ 
+ cat >confcache <<\_ACEOF
+@@ -22720,6 +22720,7 @@
+     "libtransmission/Makefile") CONFIG_FILES="$CONFIG_FILES libtransmission/Makefile" ;;
+     "utils/Makefile") CONFIG_FILES="$CONFIG_FILES utils/Makefile" ;;
+     "third-party/Makefile") CONFIG_FILES="$CONFIG_FILES third-party/Makefile" ;;
++    "third-party/libbob/Makefile") CONFIG_FILES="$CONFIG_FILES third-party/libbob/Makefile" ;;
+     "third-party/dht/Makefile") CONFIG_FILES="$CONFIG_FILES third-party/dht/Makefile" ;;
+     "third-party/libb64/Makefile") CONFIG_FILES="$CONFIG_FILES third-party/libb64/Makefile" ;;
+     "third-party/libutp/Makefile") CONFIG_FILES="$CONFIG_FILES third-party/libutp/Makefile" ;;

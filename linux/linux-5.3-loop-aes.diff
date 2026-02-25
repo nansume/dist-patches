@@ -1,0 +1,18 @@
+--- a/drivers/block/loop.c
++++ b/drivers/block/loop.c
+@@ -1248,7 +1248,6 @@
+ 	}
+ 
+ 	/* I/O need to be drained during transfer transition */
+-	blk_mq_freeze_queue(lo->lo_queue);
+ 
+ 	err = loop_release_xfer(lo);
+ 	if (err)
+@@ -1318,7 +1317,6 @@
+ 	__loop_update_dio(lo, lo->use_dio);
+ 
+ out_unfreeze:
+-	blk_mq_unfreeze_queue(lo->lo_queue);
+ 
+ 	if (!err && (info->lo_flags & LO_FLAGS_PARTSCAN) &&
+ 	     !(lo->lo_flags & LO_FLAGS_PARTSCAN)) {

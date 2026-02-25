@@ -1,0 +1,38 @@
+--- parser.h
++++ parser.h
+@@ -21,24 +21,26 @@
+ 
+ /* Structure representing a network */
+ struct netent {
+-   struct in_addr localip; /* Base IP of the network */
+-   struct in_addr localnet; /* Mask for the network */
+-   unsigned long startport; /* Range of ports for the */
+-   unsigned long endport;   /* network                */
++	int af; /* Address family */
++	void *localip; /* Base IP of the network */
++	int localnet; /* Mask for the network */
++	unsigned long startport; /* Range of ports for the */
++	unsigned long endport;   /* network                */
+ 	struct netent *next; /* Pointer to next network entry */
+ };
+ 
+ /* Structure representing a complete parsed file */
+ struct parsedfile {
+-   struct netent *localnets;
+-   struct serverent defaultserver;
+-   struct serverent *paths;
++	struct netent *localnets;
++	struct serverent defaultserver;
++	struct serverent *paths;
++	int fallback;
+ };
+ 
+ /* Functions provided by parser module */
+ int read_config(char *, struct parsedfile *);
+-int is_local(struct parsedfile *, struct in_addr *);
+-int pick_server(struct parsedfile *, struct serverent **, struct in_addr *, unsigned int port);
++int is_local(struct parsedfile *, int, void *);
++int pick_server(struct parsedfile *, struct serverent **, int, void *, unsigned int port);
+ char *strsplit(char *separator, char **text, const char *search);
+ 
+ #endif

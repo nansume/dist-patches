@@ -1,0 +1,10 @@
+--- a/third-party/Makefile.am
++++ b/third-party/Makefile.am
+@@ -10,6 +10,7 @@
+ 
+ SUBDIRS = \
+   dht \
++  libbob \
+   $(NATPMP_DIR) \
+   $(MINIUPNP_DIR) \
+   $(UTP_DIR)

@@ -1,0 +1,93 @@
+--- a/libtransmission/announcer-http.c	1970-01-01 00:00:00.000000000 +0000
++++ b/libtransmission/announcer-http.c	1970-01-01 00:00:00.000000000 +0000
+@@ -21,12 +21,16 @@
+ #include "announcer-common.h"
+ #include "log.h"
+ #include "net.h" /* tr_globalIPv6 () */
++#include "neti2p.h" /* I2P  */
+ #include "peer-mgr.h" /* pex */
+ #include "torrent.h"
+ #include "trevent.h" /* tr_runInEventThread () */
+ #include "utils.h"
+ #include "variant.h"
+ #include "web.h" /* tr_http_escape () */
++#include <openssl/sha.h>
++#include <unistd.h>
++#include <peer-io.h>
+ 
+ #define dbgmsg(name, ...) \
+   do \
+@@ -59,11 +63,42 @@
+     const unsigned char * ipv6;
+     struct evbuffer * buf = evbuffer_new ();
+     char escaped_info_hash[SHA_DIGEST_LENGTH*3 + 1];
++    bool tracker_is_on_i2p = false;
++    const char *myEndpointkey=tr_netI2PGetMyEndPointKey((tr_session *)session);
+ 
+     tr_http_escape_sha1 (escaped_info_hash, req->info_hash);
+ 
+     evbuffer_expand (buf, 1024);
+ 
++    // Check if announce url is a i2p address
++    if( strstr(req->url,".i2p/") != NULL )
++        tracker_is_on_i2p = true;
++
++    if( tracker_is_on_i2p == true && myEndpointkey != NULL) {
++        evbuffer_add_printf (buf, "%s"
++                                  "%c"
++                                  "info_hash=%s"
++                                  "&peer_id=%*.*s"
++                                  "&port=%d"
++                                  "&ip=%s.i2p"
++                                  "&uploaded=%" PRIu64
++                                  "&downloaded=%" PRIu64
++                                  "&left=%" PRIu64
++                                  "&numwant=%d"
++                                  "&compact=1",
++                                  req->url,
++                                  strchr (req->url, '?') ? '&' : '?',
++                                  escaped_info_hash,
++                                  PEER_ID_LEN, PEER_ID_LEN, req->peer_id,
++                                  6881,
++                                  myEndpointkey,
++                                  req->up,
++                                  req->down,
++                                  req->leftUntilComplete,
++                                  req->numwant);//,
++    } else if( tracker_is_on_i2p != true)
++
++{
+     evbuffer_add_printf (buf, "%s"
+                               "%c"
+                               "info_hash=%s"
+@@ -86,6 +121,7 @@
+                               req->leftUntilComplete,
+                               req->numwant,
+                               req->key);
++}
+ 
+     if (session->encryptionMode == TR_ENCRYPTION_REQUIRED)
+         evbuffer_add_printf (buf, "&requirecrypto=1");
+@@ -151,6 +187,12 @@
+ 
+         pex[n].addr = addr;
+         pex[n].port = htons ((uint16_t)port);
++        if ((strstr( ip , "AAAA.i2p" ) != NULL || strstr( ip , "AAAA" ) != NULL)
++                && strlen(ip) >= 516)
++        {
++            pex[n].addr.type = TR_AF_INETI2P;
++            pex[n].port = htons (6881);
++        }
+         ++n;
+     }
+ 
+@@ -267,7 +309,8 @@
+             if (tr_variantDictFindRaw (&benc, TR_KEY_peers, &raw, &len)) {
+                 dbgmsg (data->log_name, "got a compact peers length of %"TR_PRIuSIZE, len);
+                 response->pex = tr_peerMgrCompactToPex (raw, len,
+-                                               NULL, 0, &response->pex_count);
++                                               NULL, 0, &response->pex_count,
++                                               tr_sessionGetI2PEnabled (session) );
+             } else if (tr_variantDictFindList (&benc, TR_KEY_peers, &tmp)) {
+                 response->pex = listToPex (tmp, &response->pex_count);
+                 dbgmsg (data->log_name, "got a peers list with %"TR_PRIuSIZE" entries",

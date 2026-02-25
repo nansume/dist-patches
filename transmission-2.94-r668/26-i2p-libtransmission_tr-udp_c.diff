@@ -1,0 +1,47 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+====== patch (i2p-libtransmission_tr-udp-c.diff) ======
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.84 - transmission-2.94
+Date: 2018-06-20 01:00 UTC
+=======================================================
+--- a/libtransmission/tr-udp.c
++++ b/libtransmission/tr-udp.c
+@@ -245,6 +245,7 @@
+     bool is_default;
+     const struct tr_address * public_addr;
+     struct sockaddr_in sin;
++    struct in_addr ipv4_i2p_addr;
+     int rc;
+ 
+     assert (ss->udp_socket == TR_BAD_SOCKET);
+@@ -265,7 +266,14 @@
+     public_addr = tr_sessionGetPublicAddress (ss, TR_AF_INET, &is_default);
+     if (public_addr && !is_default)
+         memcpy (&sin.sin_addr, &public_addr->addr.addr4, sizeof (struct in_addr));
++    if (tr_sessionGetI2PEnabled (ss) == true)
++        {
++           inet_pton(AF_INET, ss->I2PRouter, &ipv4_i2p_addr);
++           memcpy (&sin.sin_addr, &ipv4_i2p_addr, sizeof (struct in_addr));
++        }
+     sin.sin_port = htons (ss->udp_port);
++    if (tr_sessionGetI2PEnabled (ss) != true)  //don't bind I2P router, thanks!
++  {
+     rc = bind (ss->udp_socket, (struct sockaddr*)&sin, sizeof (sin));
+     if (rc < 0) {
+         tr_logAddNamedError ("UDP", "Couldn't bind IPv4 socket");
+@@ -273,6 +281,7 @@
+         ss->udp_socket = TR_BAD_SOCKET;
+         goto ipv6;
+     }
++  }
+     ss->udp_event =
+         event_new (ss->event_base, ss->udp_socket, EV_READ | EV_PERSIST,
+                   event_callback, ss);

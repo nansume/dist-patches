@@ -1,0 +1,11 @@
+--- a/libtransmission/quark-test.c	1970-01-01 00:00:00.000000000 +0000
++++ b/libtransmission/quark-test.c	1970-01-01 00:00:00.000000000 +0000
+@@ -16,7 +16,8 @@
+       const char * str;
+ 
+       str = tr_quark_get_string (i, &len);
++		printf("%s\n",str);
+       check_int_eq (strlen(str), len);
+       check (tr_quark_lookup (str, len, &q));
+       check_int_eq (i, q);
+     }

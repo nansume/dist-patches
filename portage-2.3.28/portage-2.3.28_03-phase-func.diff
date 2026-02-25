@@ -1,0 +1,14 @@
+--- a/bin/phase-functions.sh	1970-01-01 00:00:00.000000000 +0000
++++ b/bin/phase-functions.sh	2019-07-09 14:25:41.035624417 +0000
+@@ -947,6 +947,11 @@
+ 
+ __ebuild_main() {
+ 
++   # custom reorder phase-functions.sh
++   if [[ -r ${PORTAGE_CONFIGROOT%/}/var/db/repos/local/profiles/phase_func_hooks.sh ]] ; then
++      source ${PORTAGE_CONFIGROOT%/}/var/db/repos/local/profiles/phase_func_hooks.sh
++   fi
++
+ 	# Subshell/helper die support (must export for the die helper).
+ 	# Since this function is typically executed in a subshell,
+ 	# setup EBUILD_MASTER_PID to refer to the current $BASHPID,

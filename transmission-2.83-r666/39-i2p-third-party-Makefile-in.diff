@@ -1,0 +1,19 @@
+--- a/third-party/Makefile.in	1970-01-01 00:00:00.000000000 +0000
++++ b/third-party/Makefile.in	1970-01-01 00:00:00.000000000 +0000
+@@ -145,7 +145,7 @@
+   done | $(am__uniquify_input)`
+ ETAGS = etags
+ CTAGS = ctags
+-DIST_SUBDIRS = dht libnatpmp miniupnp libutp
++DIST_SUBDIRS = dht libbob libnatpmp miniupnp libutp
+ DISTFILES = $(DIST_COMMON) $(DIST_SOURCES) $(TEXINFOS) $(EXTRA_DIST)
+ am__relativize = \
+   dir0=`pwd`; \
+@@ -366,6 +366,7 @@
+ @BUILD_NATPMP_TRUE@NATPMP_DIR = libnatpmp 
+ SUBDIRS = \
+   dht \
++  libbob \
+   $(NATPMP_DIR) \
+   $(MINIUPNP_DIR) \
+   $(UTP_DIR)

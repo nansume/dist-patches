@@ -1,0 +1,294 @@
+--- validateconf.c
++++ validateconf.c
+@@ -68,58 +68,78 @@
+ 		}
+ 	}
+ 
+-	if (!filename) 
++	if (!filename)
+ 		filename = strdup(CONF_FILE);
+ 
+ 	printf("Reading configuration file %s...\n", filename);
+ 	if (read_config(filename, &config) == 0)
+ 		printf("... Read complete\n\n");
+-	else 
++	else
+ 		exit(1);
+-
++ 
+ 	/* If they specified a test host, test it, otherwise */
+ 	/* dump the configuration                            */
+ 	if (!testhost)
+ 		show_conf(&config);
+ 	else
+ 		test_host(&config, testhost);
+-	
+-	return(0);  
++
++	return(0);
+ }
+ 
+-void test_host(struct parsedfile *config, char *host) { 
+-	struct in_addr hostaddr;
++void test_host(struct parsedfile *config, char *host) {
+ 	struct serverent *path;
+-   char *hostname, *port;
+-   char separator;
+-   unsigned long portno = 0;
+-
+-   /* See if a port has been specified */
+-   hostname = strsplit(&separator, &host, ": \t\n");
+-   if (separator == ':') {
+-      port = strsplit(NULL, &host, " \t\n");
+-      if (port) 
+-         portno = strtol(port, NULL, 0);
+-   }
++	char *hostname, *port;
++	char separator;
++	unsigned long portno = 0;
++	int af;
++	int flag;
++	struct sockaddr_in addr4;
++#ifdef ENABLE_IPV6
++	struct sockaddr_in6 addr6;
++#endif
++	void *hostaddr;
++	char buf[60];
++
++	/* See if a port has been specified */
++	hostname = strsplit(&separator, &host, ": \t\n");
++	if (separator == ':') {
++		port = strsplit(NULL, &host, " \t\n");
++		if (port)
++			portno = strtol(port, NULL, 0);
++	}
+ 
+ 	/* First resolve the host to an ip */
+-	if ((hostaddr.s_addr = resolve_ip(hostname, 0, 1)) == -1) {
++#ifdef ENABLE_IPV6
++	if ((flag = resolve_ip(AF_INET6, hostname, 0, 1, (void *) &addr6)) == -1) {
++#endif
++		af = AF_INET;
++		flag = resolve_ip(AF_INET, hostname, 0, 1, (void *) &addr4);
++		hostaddr = (void *) &addr4.sin_addr;
++#ifdef ENABLE_IPV6
++	} else {
++		af = AF_INET6;
++		hostaddr = (void *) &addr6.sin6_addr;
++	}
++#endif
++	if (flag == -1) {
+ 		fprintf(stderr, "Error: Cannot resolve %s\n", host);
+ 		return;
+ 	} else {
+-		printf("Finding path for %s...\n", inet_ntoa(hostaddr));
+-      if (!(is_local(config, &(hostaddr)))) {
+-         printf("Path is local\n");
+-      } else {
+-         pick_server(config, &path, &hostaddr, portno);
+-         if (path == &(config->defaultserver)) {
+-            printf("Path is via default server:\n");
+-            show_server(config, path, 1);
+-         } else {
+-            printf("Host is reached via this path:\n");
+-            show_server(config, path, 0);
+-         }
+-      }
++		inet_ntop(af, hostaddr, buf, 60);
++		printf("Finding path for %s...\n", buf);
++		if (!(is_local(config, af, hostaddr))) {
++			printf("Path is local\n");
++		} else {
++			pick_server(config, &path, af, hostaddr, portno);
++			if (path == &(config->defaultserver)) {
++				printf("Path is via default server:\n");
++				show_server(config, path, 1);
++			} else {
++				printf("Host is reached via this path:\n");
++				show_server(config, path, 0);
++			}
++		}
+ 	}
+ 
+ 	return;
+@@ -128,15 +148,15 @@
+ void show_conf(struct parsedfile *config) {
+ 	struct netent *net;
+ 	struct serverent *server;
++	char buf[60];
+ 
+ 	/* Show the local networks */
+ 	printf("=== Local networks (no socks server needed) ===\n");
+ 	net = (config->localnets);
+ 	while (net != NULL) {
+-		printf("Network: %15s ",
+-		       inet_ntoa(net->localip));
+-		printf("NetMask: %15s\n", 
+-		       inet_ntoa(net->localnet));
++		inet_ntop(net->af, net->localip, buf, 60);
++		printf("Network: %40s   ", buf);
++		printf("Prefixlen: %5d\n", net->localnet);
+ 		net = net->next;
+ 	}
+ 	printf("\n");
+@@ -147,7 +167,7 @@
+ 		show_server(config, &(config->defaultserver), 1);
+ 	} else {
+ 		printf("No default server specified, this is rarely a "
+-		       "good idea\n");
++				 "good idea\n");
+ 	}
+ 	printf("\n");
+ 
+@@ -156,35 +176,54 @@
+ 		server = (config->paths);
+ 		while (server != NULL) {
+ 			printf("=== Path (line no %d in configuration file)"
+-			       " ===\n", server->lineno);
++					 " ===\n", server->lineno);
+ 			show_server(config, server, 0);
+ 			printf("\n");
+ 			server = server->next;
+ 		}	
+-	} 
++	}
+ 
+ 	return;
+ }
+ 
+ void show_server(struct parsedfile *config, struct serverent *server, int def) {
+-	struct in_addr res;
++	struct sockaddr_in res4;
++#ifdef ENABLE_IPV6
++	struct sockaddr_in6 res6;
++#endif
++	void *res;
+ 	struct netent *net;
++	int af;
++	int flag;
++	char buf[60];
+ 
+ 	/* Show address */
+-	if (server->address != NULL) 
+-		printf("Server:       %s (%s)\n", server->address, 
+-	       		((res.s_addr = resolve_ip(server->address, 0, 
+-						  HOSTNAMES)) == -1 
+-			 ? "Invalid!" : inet_ntoa(res)));
+-	else
++	if (server->address != NULL) {
++#ifdef ENABLE_IPV6
++		if ((flag = resolve_ip(AF_INET6, server->address, 0, HOSTNAMES, (void *) &res6)) == -1) {
++#endif
++			af = AF_INET;
++			flag = resolve_ip(AF_INET, server->address, 0, HOSTNAMES, (void *) &res4);
++			res = (void *) &res4.sin_addr;
++#ifdef ENABLE_IPV6
++		} else {
++			af = AF_INET6;
++			res = (void *) &res6.sin6_addr;
++		}
++#endif
++		if (flag == -1)
++			strcpy(buf, "Invalid!");
++		else
++			inet_ntop(af, res, buf, 60);
++		printf("Server:       %s (%s)\n", server->address, buf);
++
++		/* Check the server is on a local net */
++		if ((flag != -1) && (is_local(config, af, res)))
++			fprintf(stderr, "Error: Server is not on a network "
++					"specified as local\n");
++	} else
+ 		printf("Server:       ERROR! None specified\n");
+ 
+-	/* Check the server is on a local net */
+-	if ((server->address != NULL) && (res.s_addr != -1) && 
+-	    (is_local(config, &res))) 
+-		fprintf(stderr, "Error: Server is not on a network "
+-				"specified as local\n");
+-
+ 	/* Show port */
+ 	printf("Port:         %d\n", server->port);
+ 
+@@ -194,52 +233,51 @@
+ 	/* Show default username and password info */
+ 	if (server->type == 5) {
+ 		/* Show the default user info */
+-		printf("Default user: %s\n", 
+-		       (server->defuser == NULL) ? 
+-		       "Not Specified" : server->defuser);
+-		printf("Default pass: %s\n", 
+-		       (server->defpass == NULL) ? 
+-		       "Not Specified" : "******** (Hidden)");
+-		if ((server->defuser == NULL) && 
+-		    (server->defpass != NULL)) 
++		printf("Default user: %s\n",
++				 (server->defuser == NULL) ?
++				 "Not Specified" : server->defuser);
++		printf("Default pass: %s\n",
++				 (server->defpass == NULL) ?
++				 "Not Specified" : "******** (Hidden)");
++		if ((server->defuser == NULL) &&
++			 (server->defpass != NULL))
+ 			fprintf(stderr, "Error: Default user must be specified "
+-				   "if default pass is specified\n");
++					"if default pass is specified\n");
+ 	} else {
+-		if (server->defuser) printf("Default user: %s\n", 
+-					    server->defuser);
+-		if (server->defpass) printf("Default pass: %s\n", 
+-					    server->defpass);
++		if (server->defuser) printf("Default user: %s\n",
++						 server->defuser);
++		if (server->defpass) printf("Default pass: %s\n",
++						 server->defpass);
+ 		if ((server->defuser != NULL) || (server->defpass != NULL))
+ 			fprintf(stderr, "Error: Default user and password "
+-				   "may only be specified for version 5 "
+-				   "servers\n");
++					"may only be specified for version 5 "
++					"servers\n");
+ 	}
+ 
+ 	/* If this is the default servers and it has reachnets, thats stupid */
+ 	if (def) {
+-		if (server->reachnets != NULL) { 
++		if (server->reachnets != NULL) {
+ 			fprintf(stderr, "Error: The default server has "
+-			       "specified networks it can reach (reach statements), "
+-			       "these statements are ignored since the "
+-			       "default server will be tried for any network "
+-			       "which is not specified in a reach statement "
+-			       "for other servers\n");
++					 "specified networks it can reach (reach statements), "
++					 "these statements are ignored since the "
++					 "default server will be tried for any network "
++					 "which is not specified in a reach statement "
++					 "for other servers\n");
+ 		}
+ 	} else if (server->reachnets == NULL) {
+ 		fprintf(stderr, "Error: No reach statements specified for "
+-		       "server, this server will never be used\n");
++				 "server, this server will never be used\n");
+ 	} else {
+ 		printf("This server can be used to reach:\n");
+ 		net = server->reachnets;
+ 		while (net != NULL) {
+-			printf("Network: %15s ",
+-			       inet_ntoa(net->localip));
+-			printf("NetMask: %15s ", 
+-			       inet_ntoa(net->localnet));
+-         if (net->startport)
+-            printf("Ports: %5lu - %5lu",
+-                   net->startport, net->endport);
+-         printf("\n");
++			inet_ntop(net->af, net->localip, buf, 60);
++			printf("Network: %40s   ", buf);
++			printf("Prefixlen: %5d ", net->localnet);
++			if (net->startport)
++				printf("Ports: %5lu - %5lu",
++						 net->startport, net->endport);
++			printf("\n");
+ 			net = net->next;
+ 		}
+ 	}

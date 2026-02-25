@@ -1,0 +1,38 @@
+--- a/drivers/block/loop.c
++++ b/drivers/block/loop.c
+@@ -1117,7 +1117,6 @@
+ 		return -EINVAL;
+ 
+ 	/* I/O need to be drained during transfer transition */
+-	blk_mq_freeze_queue(lo->lo_queue);
+ 
+ 	err = loop_release_xfer(lo);
+ 	if (err)
+@@ -1165,6 +1164,12 @@
+ 	if ((lo->lo_flags & LO_FLAGS_AUTOCLEAR) !=
+ 	     (info->lo_flags & LO_FLAGS_AUTOCLEAR))
+ 		lo->lo_flags ^= LO_FLAGS_AUTOCLEAR;
++  if ((info->lo_flags & LO_FLAGS_PARTSCAN) &&
++        !(lo->lo_flags & LO_FLAGS_PARTSCAN)) {
++     lo->lo_flags |= LO_FLAGS_PARTSCAN;
++     lo->lo_disk->flags &= ~GENHD_FL_NO_PART_SCAN;
++     loop_reread_partitions(lo, lo->lo_device);
++  }
+ 
+ 	lo->lo_encrypt_key_size = info->lo_encrypt_key_size;
+ 	lo->lo_init[0] = info->lo_init[0];
+@@ -1179,14 +1184,7 @@
+ 	__loop_update_dio(lo, lo->use_dio);
+ 
+  exit:
+-	blk_mq_unfreeze_queue(lo->lo_queue);
+ 
+-	if (!err && (info->lo_flags & LO_FLAGS_PARTSCAN) &&
+-	     !(lo->lo_flags & LO_FLAGS_PARTSCAN)) {
+-		lo->lo_flags |= LO_FLAGS_PARTSCAN;
+-		lo->lo_disk->flags &= ~GENHD_FL_NO_PART_SCAN;
+-		loop_reread_partitions(lo, lo->lo_device);
+-	}
+ 
+ 	return err;
+ }

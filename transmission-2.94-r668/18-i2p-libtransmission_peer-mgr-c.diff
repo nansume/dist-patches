@@ -1,0 +1,164 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-libtransmission_peer-mgr-c.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: ? - transmission-2.94
+Date: 2018-06-25 01:00 UTC
+=======================================================
+--- a/libtransmission/peer-mgr.c
++++ b/libtransmission/peer-mgr.c
+@@ -12,6 +12,7 @@
+ #include <limits.h> /* INT_MAX */
+ #include <string.h> /* memcpy, memcmp, strstr */
+ #include <stdlib.h> /* qsort */
++#include <stdio.h>
+ 
+ #include <event2/event.h>
+ 
+@@ -38,6 +39,9 @@
+ #include "tr-utp.h"
+ #include "utils.h"
+ #include "webseed.h"
++#include "openssl/sha.h"
++#include "base32.h"
++#include <ctype.h>
+ 
+ enum
+ {
+@@ -2120,6 +2124,8 @@
+       if (!tr_sessionIsAddressBlocked (s->manager->session, &pex->addr))
+         if (tr_address_is_valid_for_peers (&pex->addr, pex->port))
+           ensureAtomExists (s, &pex->addr, pex->port, pex->flags, seedProbability, from);
++        else
++          tr_logAddDebug("Peer address is not valid!");
+ 
+       managerUnlock (s->manager);
+     }
+@@ -2142,13 +2148,44 @@
+                         size_t          compactLen,
+                         const uint8_t * added_f,
+                         size_t          added_f_len,
+-                        size_t        * pexCount)
++                        size_t        * pexCount,
++                        bool           i2penabled)
+ {
+-  size_t i;
++  size_t i,z;
+   size_t n = compactLen / 6;
+   const uint8_t * walk = compact;
+   tr_pex * pex = tr_new0 (tr_pex, n);
+ 
++  uint8_t new_host_b32[64];
++  char *tmp;
++  uint8_t tmpwalk[32];
++
++if(compactLen / 32 >= 1 && i2penabled == true)
++  {
++     n = compactLen / 32;
++
++  for (i=0; i<n; ++i)
++    {
++     memset(tmpwalk, '\0', sizeof(tmpwalk) );
++        memcpy(tmpwalk, walk, 32);walk += 32;
++
++     base32_encode((const uint8_t*)tmpwalk, SHA256_DIGEST_LENGTH, new_host_b32, sizeof(new_host_b32));
++         tmp = (char *)new_host_b32 ;
++     for(z = 0; tmp[z]; z++){
++          tmp[z] = tolower(tmp[z]);
++            }
++      strcat(tmp,".b32.i2p");
++     memcpy( &pex[i].addr.addr, tmp, strlen(tmp) );
++     pex[i].addr.type = TR_AF_INETI2P;
++
++     if (added_f && (n == added_f_len))
++        pex[i].flags = added_f[i];
++  }
++  *pexCount = n;
++    return pex;
++  }
++else if(i2penabled == false) // prevent fake adresse with i2p
++ {
+   for (i=0; i<n; ++i)
+     {
+       pex[i].addr.type = TR_AF_INET;
+@@ -2160,6 +2197,9 @@
+ 
+   *pexCount = n;
+   return pex;
++ }
++ *pexCount = n;
++  return pex;
+ }
+ 
+ tr_pex *
+@@ -2200,6 +2240,8 @@
+   for (i=0 ; i<n ; ++i)
+     {
+       memcpy (&pex[i].addr, walk, sizeof (tr_address));
++    if (strstr( (char *)&pex[i].addr , "AAAA.i2p" ) != NULL  && strlen((char *)&pex[i].addr) > 516)
++    pex[i].addr.type = TR_AF_INETI2P;
+       memcpy (&pex[i].port, walk + sizeof (tr_address), 2);
+       pex[i].flags = 0x00;
+       walk += sizeof (tr_address) + 2;
+@@ -2312,7 +2354,7 @@
+ 
+   assert (tr_isTorrent (tor));
+   assert (setme_pex != NULL);
+-  assert (af==TR_AF_INET || af==TR_AF_INET6);
++  assert (af==TR_AF_INET || af==TR_AF_INET6 || af==TR_AF_INETI2P);
+   assert (list_mode==TR_PEERS_CONNECTED || list_mode==TR_PEERS_INTERESTING);
+ 
+   managerLock (s->manager);
+@@ -2711,12 +2753,24 @@
+       const struct peer_atom * atom = peer->atom;
+       tr_peer_stat *           stat = ret + i;
+ 
++     if(atom->addr.type == TR_AF_INETI2P)
++      tr_address_to_string_with_buf (&atom->addr, stat->addr, 32);
++     else
+       tr_address_to_string_with_buf (&atom->addr, stat->addr, sizeof (stat->addr));
+       tr_strlcpy (stat->client, tr_quark_get_string(peer->client,NULL), sizeof (stat->client));
++     if(atom->addr.type == TR_AF_INETI2P)
++      stat->port                = 6881;
++     else
+       stat->port                = ntohs (peer->atom->port);
+       stat->from                = atom->fromFirst;
+       stat->progress            = peer->progress;
++
++
++
+       stat->isUTP               = tr_peerMsgsIsUtpConnection (msgs);
++     if(atom->addr.type == TR_AF_INETI2P)
++      stat->isEncrypted         = false;
++     else
+       stat->isEncrypted         = tr_peerMsgsIsEncrypted (msgs);
+       stat->rateToPeer_KBps     = toSpeedKBps (tr_peerGetPieceSpeed_Bps (peer, now_msec, TR_CLIENT_TO_PEER));
+       stat->rateToClient_KBps   = toSpeedKBps (tr_peerGetPieceSpeed_Bps (peer, now_msec, TR_PEER_TO_CLIENT));
+@@ -2734,8 +2788,11 @@
+       stat->cancelsToPeer       = tr_historyGet (&peer->cancelsSentToPeer,   now, CANCEL_HISTORY_SEC);
+       stat->cancelsToClient     = tr_historyGet (&peer->cancelsSentToClient, now, CANCEL_HISTORY_SEC);
+ 
++      if(atom->addr.type != TR_AF_INETI2P)
++    {
+       stat->pendingReqsToPeer   = peer->pendingReqsToPeer;
+       stat->pendingReqsToClient = peer->pendingReqsToClient;
++    }
+ 
+       pch = stat->flagStr;
+       if (stat->isUTP) *pch++ = 'T';
+@@ -4010,6 +4067,8 @@
+   tr_peerIo * io;
+   const time_t now = tr_time ();
+   bool utp = tr_sessionIsUTPEnabled (mgr->session) && !atom->utp_failed;
++  tr_address dst;
++  assert(tr_address_from_string (&dst, &atom->addr));
+ 
+   if (atom->fromFirst == TR_PEER_FROM_PEX)
+     /* PEX has explicit signalling for uTP support.  If an atom

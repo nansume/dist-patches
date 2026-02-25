@@ -1,0 +1,20 @@
+Author: ?
+Description: freetype => freetype2 replace
+Date: 2018-06-04 01:01 UTC
+==============================================================
+[SOLVED] What is freetype-config called in Arch? / Newbie Corner / Arch Linux Forums
+https://bbs.archlinux.org/viewtopic.php?id=237958
+==============================================================
+--- a/frontends/framebuffer/Makefile  1970-01-01 00:00:00.000000000 +0000
++++ b/frontends/framebuffer/Makefile  2019-07-20 03:41:25.457059890 +0000
+@@ -35,8 +35,8 @@
+ 
+ # freetype is optional but does not use pkg-config
+ ifeq ($(NETSURF_FB_FONTLIB),freetype)
+-  CFLAGS += -DFB_USE_FREETYPE $(shell freetype-config --cflags)
+-  LDFLAGS += $(shell freetype-config --libs)
++  CFLAGS += -DFB_USE_FREETYPE $(shell pkg-config --cflags freetype2)
++  LDFLAGS += $(shell pkg-config --libs freetype2)
+ endif
+ 
+ 

@@ -1,0 +1,10 @@
+--- a/third-party/Makefile.am	1970-01-01 00:00:00.000000000 +0000
++++ b/third-party/Makefile.am	1970-01-01 00:00:00.000000000 +0000
+@@ -10,6 +10,7 @@
+ 
+ SUBDIRS = \
+   dht \
++  libbob \
+   $(NATPMP_DIR) \
+   $(MINIUPNP_DIR) \
+   $(UTP_DIR)

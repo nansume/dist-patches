@@ -1,0 +1,24 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-third-party_makefile.am.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.90 - transmission-2.94
+Date: 2018-06-20 01:00 UTC
+=======================================================
+--- a/third-party/Makefile.am
++++ b/third-party/Makefile.am
+@@ -16,6 +16,7 @@
+ 
+ SUBDIRS = \
+   $(DHT_DIR) \
++  libbob \
+   $(B64_DIR) \
+   $(NATPMP_DIR) \
+   $(MINIUPNP_DIR) \

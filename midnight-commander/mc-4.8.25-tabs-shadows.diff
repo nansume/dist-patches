@@ -1,0 +1,3322 @@
+https://github.com/SvenLuebke/mc
+Description: add support shadows, tabs
+Ver: mc-4.8.25
+Date: 2020-09-07 01:00 UTC
+==============================================================
+--- a/acinclude.m4
++++ b/acinclude.m4
+@@ -16,6 +16,7 @@
+ m4_include([m4.include/mc-with-screen.m4])
+ m4_include([m4.include/mc-with-internal-edit.m4])
+ m4_include([m4.include/mc-subshell.m4])
++m4_include([m4.include/mc-tabs.m4])
+ m4_include([m4.include/mc-background.m4])
+ m4_include([m4.include/mc-ext2fs-attr.m4])
+ m4_include([m4.include/mc-glib.m4])
+--- a/configure.ac
++++ b/configure.ac
+@@ -458,6 +458,7 @@
+ fi
+ 
+ mc_SUBSHELL
++mc_TABS
+ mc_BACKGROUND
+ mc_EXT2FS_ATTR
+ mc_VFS_CHECKS
+@@ -722,6 +723,7 @@
+   Mouse support:                  ${mouse_lib}
+   X11 events support:             ${textmode_x11_support}
+   With subshell support:          ${subshell}
++  With tabs support:              ${tabs}
+   With background operations:     ${enable_background}
+   With ext2fs attributes support: ${ext2fs_attr_msg}
+   Internal editor:                ${edit_msg}
+--- a/lib/fileloc.h
++++ b/lib/fileloc.h
+@@ -60,6 +60,9 @@
+ #define MC_USERMENU_FILE        "menu"
+ #define MC_TREESTORE_FILE       "Tree"
+ #define MC_PANELS_FILE          "panels.ini"
++#ifdef WITH_TABS
++#define MC_TABS_SESSION_SUBDIR  "tabs.sessions"
++#endif
+ #define MC_FHL_INI_FILE         "filehighlight.ini"
+ 
+ #define MC_SKINS_DIR            "skins"
+--- a/lib/global.c
++++ b/lib/global.c
+@@ -85,6 +85,7 @@
+     .tty =
+     {
+         .skin = NULL,
++        .shadows = TRUE,
+         .setup_color_string = NULL,
+         .term_color_string = NULL,
+         .color_terminal_string = NULL,
+--- a/lib/global.h
++++ b/lib/global.h
+@@ -230,6 +230,8 @@
+     {
+         /* Use the specified skin */
+         char *skin;
++        /* Dialog window and frop down menu have a shadow */
++        gboolean shadows;
+ 
+         char *setup_color_string;
+         char *term_color_string;
+--- a/lib/keybind.c
++++ b/lib/keybind.c
+@@ -73,6 +73,22 @@
+     {"Delete", CK_Delete},
+     {"MakeDir", CK_MakeDir},
+     {"ChangeMode", CK_ChangeMode},
++#ifdef WITH_TABS
++    {"CreateTab", CK_CreateTab},
++    {"CloseTab", CK_CloseTab},
++    {"RenameTab", CK_RenameTab},
++    {"NextTab", CK_NextTab},
++    {"MoveTab", CK_MoveTab},
++    {"CopyTab", CK_CopyTab},
++    {"MoveTabLeft", CK_MoveTabLeft},
++    {"MoveTabRight", CK_MoveTabRight},
++    {"SwapTab", CK_SwapTab},
++    {"PreviousTab", CK_PreviousTab},
++    {"TabsOptions", CK_TabsOptions},
++    {"GoToTab", CK_GoToTab},
++    {"TabsSaveSession", CK_TabsSaveSession},
++    {"TabsRestoreSession", CK_TabsRestoreSession},
++#endif
+     {"ChangeOwn", CK_ChangeOwn},
+     {"ChangeOwnAdvanced", CK_ChangeOwnAdvanced},
+ #ifdef ENABLE_EXT2FS_ATTR
+--- a/lib/keybind.h
++++ b/lib/keybind.h
+@@ -97,6 +97,22 @@
+     CK_SaveAs,
+     CK_Goto,
+     CK_Reread,
++#ifdef WITH_TABS
++    CK_CreateTab,
++    CK_CloseTab,
++    CK_RenameTab,
++    CK_NextTab,
++    CK_PreviousTab,
++    CK_TabsOptions,
++    CK_TabsSaveSession,
++    CK_TabsRestoreSession,
++    CK_GoToTab,
++    CK_MoveTab,
++    CK_CopyTab,
++    CK_MoveTabLeft = 800,
++    CK_MoveTabRight = 801,
++    CK_SwapTab,
++#endif
+     CK_Refresh,
+     CK_Suspend,
+     CK_Swap,
+--- a/lib/mcconfig.h
++++ b/lib/mcconfig.h
+@@ -9,6 +9,9 @@
+ #define CONFIG_PANELS_SECTION "Panels"
+ #define CONFIG_LAYOUT_SECTION "Layout"
+ #define CONFIG_MISC_SECTION "Misc"
++#ifdef WITH_TABS
++#define CONFIG_TABS_SECTION "Tabs"
++#endif
+ #define CONFIG_EXT_EDITOR_VIEWER_SECTION "External editor or viewer parameters"
+ 
+ /*** enums ***************************************************************************************/
+--- a/lib/skin.h
++++ b/lib/skin.h
+@@ -22,92 +22,93 @@
+ #define REVERSE_COLOR             mc_skin_color__cache[6]
+ #define COMMAND_MARK_COLOR        mc_skin_color__cache[7]
+ #define HEADER_COLOR              mc_skin_color__cache[8]
++#define SHADOW_COLOR              mc_skin_color__cache[9]
+ 
+ /* Dialog colors */
+-#define COLOR_NORMAL              mc_skin_color__cache[9]
+-#define COLOR_FOCUS               mc_skin_color__cache[10]
+-#define COLOR_HOT_NORMAL          mc_skin_color__cache[11]
+-#define COLOR_HOT_FOCUS           mc_skin_color__cache[12]
+-#define COLOR_TITLE               mc_skin_color__cache[13]
++#define COLOR_NORMAL              mc_skin_color__cache[10]
++#define COLOR_FOCUS               mc_skin_color__cache[11]
++#define COLOR_HOT_NORMAL          mc_skin_color__cache[12]
++#define COLOR_HOT_FOCUS           mc_skin_color__cache[13]
++#define COLOR_TITLE               mc_skin_color__cache[14]
+ 
+ /* Error dialog colors */
+-#define ERROR_COLOR               mc_skin_color__cache[14]
+-#define ERROR_FOCUS               mc_skin_color__cache[15]
+-#define ERROR_HOT_NORMAL          mc_skin_color__cache[16]
+-#define ERROR_HOT_FOCUS           mc_skin_color__cache[17]
+-#define ERROR_TITLE               mc_skin_color__cache[18]
++#define ERROR_COLOR               mc_skin_color__cache[15]
++#define ERROR_FOCUS               mc_skin_color__cache[16]
++#define ERROR_HOT_NORMAL          mc_skin_color__cache[17]
++#define ERROR_HOT_FOCUS           mc_skin_color__cache[18]
++#define ERROR_TITLE               mc_skin_color__cache[19]
+ 
+ /* Menu colors */
+-#define MENU_ENTRY_COLOR          mc_skin_color__cache[19]
+-#define MENU_SELECTED_COLOR       mc_skin_color__cache[20]
+-#define MENU_HOT_COLOR            mc_skin_color__cache[21]
+-#define MENU_HOTSEL_COLOR         mc_skin_color__cache[22]
+-#define MENU_INACTIVE_COLOR       mc_skin_color__cache[23]
++#define MENU_ENTRY_COLOR          mc_skin_color__cache[20]
++#define MENU_SELECTED_COLOR       mc_skin_color__cache[21]
++#define MENU_HOT_COLOR            mc_skin_color__cache[22]
++#define MENU_HOTSEL_COLOR         mc_skin_color__cache[23]
++#define MENU_INACTIVE_COLOR       mc_skin_color__cache[24]
+ 
+ /* Popup menu colors */
+-#define PMENU_ENTRY_COLOR         mc_skin_color__cache[24]
+-#define PMENU_SELECTED_COLOR      mc_skin_color__cache[25]
+-#define PMENU_HOT_COLOR           mc_skin_color__cache[26]      /* unused: not implemented yet */
+-#define PMENU_HOTSEL_COLOR        mc_skin_color__cache[27]      /* unused: not implemented yet */
+-#define PMENU_TITLE_COLOR         mc_skin_color__cache[28]
++#define PMENU_ENTRY_COLOR         mc_skin_color__cache[25]
++#define PMENU_SELECTED_COLOR      mc_skin_color__cache[26]
++#define PMENU_HOT_COLOR           mc_skin_color__cache[27]      /* unused: not implemented yet */
++#define PMENU_HOTSEL_COLOR        mc_skin_color__cache[28]      /* unused: not implemented yet */
++#define PMENU_TITLE_COLOR         mc_skin_color__cache[29]
+ 
+-#define BUTTONBAR_HOTKEY_COLOR    mc_skin_color__cache[29]
+-#define BUTTONBAR_BUTTON_COLOR    mc_skin_color__cache[30]
++#define BUTTONBAR_HOTKEY_COLOR    mc_skin_color__cache[30]
++#define BUTTONBAR_BUTTON_COLOR    mc_skin_color__cache[31]
+ 
+-#define STATUSBAR_COLOR           mc_skin_color__cache[31]
++#define STATUSBAR_COLOR           mc_skin_color__cache[32]
+ 
+ /*
+  * This should be selectable independently. Default has to be black background
+  * foreground does not matter at all.
+  */
+-#define GAUGE_COLOR               mc_skin_color__cache[32]
+-#define INPUT_COLOR               mc_skin_color__cache[33]
+-#define INPUT_UNCHANGED_COLOR     mc_skin_color__cache[34]
+-#define INPUT_MARK_COLOR          mc_skin_color__cache[35]
+-#define INPUT_HISTORY_COLOR       mc_skin_color__cache[36]
+-#define COMMAND_HISTORY_COLOR     mc_skin_color__cache[37]
++#define GAUGE_COLOR               mc_skin_color__cache[33]
++#define INPUT_COLOR               mc_skin_color__cache[34]
++#define INPUT_UNCHANGED_COLOR     mc_skin_color__cache[35]
++#define INPUT_MARK_COLOR          mc_skin_color__cache[36]
++#define INPUT_HISTORY_COLOR       mc_skin_color__cache[37]
++#define COMMAND_HISTORY_COLOR     mc_skin_color__cache[38]
+ 
+-#define HELP_NORMAL_COLOR         mc_skin_color__cache[38]
+-#define HELP_ITALIC_COLOR         mc_skin_color__cache[39]
+-#define HELP_BOLD_COLOR           mc_skin_color__cache[40]
+-#define HELP_LINK_COLOR           mc_skin_color__cache[41]
+-#define HELP_SLINK_COLOR          mc_skin_color__cache[42]
+-#define HELP_TITLE_COLOR          mc_skin_color__cache[43]
++#define HELP_NORMAL_COLOR         mc_skin_color__cache[39]
++#define HELP_ITALIC_COLOR         mc_skin_color__cache[40]
++#define HELP_BOLD_COLOR           mc_skin_color__cache[41]
++#define HELP_LINK_COLOR           mc_skin_color__cache[42]
++#define HELP_SLINK_COLOR          mc_skin_color__cache[43]
++#define HELP_TITLE_COLOR          mc_skin_color__cache[44]
+ 
+ 
+-#define VIEW_NORMAL_COLOR         mc_skin_color__cache[44]
+-#define VIEW_BOLD_COLOR           mc_skin_color__cache[45]
+-#define VIEW_UNDERLINED_COLOR     mc_skin_color__cache[46]
+-#define VIEW_SELECTED_COLOR       mc_skin_color__cache[47]
++#define VIEW_NORMAL_COLOR         mc_skin_color__cache[45]
++#define VIEW_BOLD_COLOR           mc_skin_color__cache[46]
++#define VIEW_UNDERLINED_COLOR     mc_skin_color__cache[47]
++#define VIEW_SELECTED_COLOR       mc_skin_color__cache[48]
+ 
+ /*
+  * editor colors - only 4 for normal, search->found, select, and whitespace
+  * respectively
+  * Last is defined to view color.
+  */
+-#define EDITOR_NORMAL_COLOR       mc_skin_color__cache[48]
+-#define EDITOR_BOLD_COLOR         mc_skin_color__cache[49]
+-#define EDITOR_MARKED_COLOR       mc_skin_color__cache[50]
+-#define EDITOR_WHITESPACE_COLOR   mc_skin_color__cache[51]
+-#define EDITOR_RIGHT_MARGIN_COLOR mc_skin_color__cache[52]
+-#define EDITOR_BACKGROUND         mc_skin_color__cache[53]
+-#define EDITOR_FRAME              mc_skin_color__cache[54]
+-#define EDITOR_FRAME_ACTIVE       mc_skin_color__cache[55]
+-#define EDITOR_FRAME_DRAG         mc_skin_color__cache[56]
++#define EDITOR_NORMAL_COLOR       mc_skin_color__cache[49]
++#define EDITOR_BOLD_COLOR         mc_skin_color__cache[50]
++#define EDITOR_MARKED_COLOR       mc_skin_color__cache[51]
++#define EDITOR_WHITESPACE_COLOR   mc_skin_color__cache[52]
++#define EDITOR_RIGHT_MARGIN_COLOR mc_skin_color__cache[53]
++#define EDITOR_BACKGROUND         mc_skin_color__cache[54]
++#define EDITOR_FRAME              mc_skin_color__cache[55]
++#define EDITOR_FRAME_ACTIVE       mc_skin_color__cache[56]
++#define EDITOR_FRAME_DRAG         mc_skin_color__cache[57]
+ /* color of left 8 char status per line */
+-#define LINE_STATE_COLOR          mc_skin_color__cache[57]
+-#define BOOK_MARK_COLOR           mc_skin_color__cache[58]
+-#define BOOK_MARK_FOUND_COLOR     mc_skin_color__cache[59]
++#define LINE_STATE_COLOR          mc_skin_color__cache[58]
++#define BOOK_MARK_COLOR           mc_skin_color__cache[59]
++#define BOOK_MARK_FOUND_COLOR     mc_skin_color__cache[60]
+ 
+ /* Diff colors */
+-#define DFF_ADD_COLOR             mc_skin_color__cache[60]
+-#define DFF_CHG_COLOR             mc_skin_color__cache[61]
+-#define DFF_CHH_COLOR             mc_skin_color__cache[62]
+-#define DFF_CHD_COLOR             mc_skin_color__cache[63]
+-#define DFF_DEL_COLOR             mc_skin_color__cache[64]
+-#define DFF_ERROR_COLOR           mc_skin_color__cache[65]
++#define DFF_ADD_COLOR             mc_skin_color__cache[61]
++#define DFF_CHG_COLOR             mc_skin_color__cache[62]
++#define DFF_CHH_COLOR             mc_skin_color__cache[63]
++#define DFF_CHD_COLOR             mc_skin_color__cache[64]
++#define DFF_DEL_COLOR             mc_skin_color__cache[65]
++#define DFF_ERROR_COLOR           mc_skin_color__cache[66]
+ 
+-#define MC_SKIN_COLOR_CACHE_COUNT 66
++#define MC_SKIN_COLOR_CACHE_COUNT 67
+ 
+ /*** enums ***************************************************************************************/
+ 
+--- a/misc/mc.default.keymap
++++ b/misc/mc.default.keymap
+@@ -1,5 +1,5 @@
+ [main]
+-ChangePanel = tab
++ChangePanel = tab; ctrl-i
+ Help = f1
+ UserMenu = f2
+ View = f3
+--- a/misc/mc.emacs.keymap
++++ b/misc/mc.emacs.keymap
+@@ -1,5 +1,5 @@
+ [main]
+-ChangePanel = tab
++ChangePanel = tab; ctrl-i
+ Help = f1
+ UserMenu = f2
+ View = f3
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -26,7 +26,8 @@
+ AM_CPPFLAGS += -DSAVERDIR=\""$(pkglibexecdir)"\"
+ endif
+ 
+-AM_CPPFLAGS += -I$(top_srcdir) $(GLIB_CFLAGS)
++AM_CPPFLAGS += -I$(top_srcdir) @log4c_CFLAGS@ $(GLIB_CFLAGS)
++mc_LDFLAGS = @log4c_LIBS@
+ 
+ localedir = $(datadir)/locale
+ pkglibexecdir = $(libexecdir)/@PACKAGE@
+--- a/src/keybind-defaults.c
++++ b/src/keybind-defaults.c
+@@ -90,7 +90,7 @@
+ 
+ /* midnight */
+ static const global_keymap_ini_t default_main_keymap[] = {
+-    {"ChangePanel", "tab"},
++    {"ChangePanel", "tab; ctrl-i"},
+     {"Help", "f1"},
+     {"UserMenu", "f2"},
+     {"View", "f3"},
+--- a/src/main.c
++++ b/src/main.c
+@@ -80,8 +80,12 @@
+ 
+ #include "consaver/cons.saver.h"        /* cons_saver_pid */
+ 
++#include "log4c.h"
++
+ /*** global variables ****************************************************************************/
+ 
++log4c_category_t* log4ccat = NULL;
++
+ /*** file scope macro definitions ****************************************************************/
+ 
+ /*** file scope type declarations ****************************************************************/
+@@ -253,6 +257,13 @@
+     char *config_migrate_msg = NULL;
+     int exit_code = EXIT_FAILURE;
+ 
++    if (log4c_init()){
++      fprintf (stderr, "log4c_init() failed\n");
++      return exit_code;
++    }
++
++    log4ccat = log4c_category_get("debug");
++    log4c_category_log(log4ccat, LOG4C_PRIORITY_INFO, "mc Started");
+     mc_global.run_from_parent_mc = !check_sid ();
+ 
+     mc_global.timer = mc_timer_new ();
+@@ -560,6 +571,7 @@
+     mc_timer_destroy (mc_global.timer);
+ 
+     (void) putchar ('\n');      /* Hack to make shell's prompt start at left of screen */
++    log4c_fini();
+ 
+     return exit_code;
+ }
+--- a/src/setup.c
++++ b/src/setup.c
+@@ -150,6 +150,17 @@
+     .select_flags = SELECT_MATCH_CASE | SELECT_SHELL_PATTERNS
+ };
+ 
++#ifdef WITH_TABS
++tabs_options_t tabs_options = {
++    .open_where = AFTER_CURRENT,
++    .hide_tabs = FALSE,
++    .restore_on_load = TRUE,
++    .sessions_folder = NULL,
++    .bar_position = TOP,
++    .highlight_current_tab = TRUE
++};
++#endif
++
+ gboolean easy_patterns = TRUE;
+ 
+ /* It true saves the setup when quitting */
+@@ -229,6 +240,10 @@
+ static char *profile_name = NULL;       /* ${XDG_CONFIG_HOME}/mc/ini */
+ static char *panels_profile_name = NULL;        /* ${XDG_CACHE_HOME}/mc/panels.ini */
+ 
++#ifdef WITH_TABS
++static char *tabs_sessions_folder = NULL;       /*${XDG_CONFIG_HOME}/mc/tabs.sessions */
++#endif
++
+ /* *INDENT-OFF* */
+ static const struct
+ {
+@@ -360,6 +375,7 @@
+ #endif /* USE_INTERNAL_EDIT */
+     { "editor_ask_filename_before_edit", &editor_ask_filename_before_edit },
+     { "nice_rotating_dash", &nice_rotating_dash },
++    { "shadows", &mc_global.tty.shadows },
+     { "mcview_remember_file_position", &mcview_remember_file_position },
+     { "auto_fill_mkdir_name", &auto_fill_mkdir_name },
+     { "copymove_persistent_attr", &copymove_persistent_attr },
+@@ -435,6 +451,18 @@
+     { "torben_fj_mode", &panels_options.torben_fj_mode },
+     { NULL, NULL }
+ };
++#ifdef WITH_TABS
++static const struct
++{
++    const char *opt_name;
++    gboolean *opt_addr;
++} tabs_ini_options[] = {
++    { "hide_tabs", &tabs_options.hide_tabs },
++    { "highlight_current_tab", &tabs_options.highlight_current_tab },
++    { "restore_on_load", &tabs_options.restore_on_load },
++    { NULL, NULL }
++};
++#endif
+ /* *INDENT-ON* */
+ 
+ /*** file scope functions ************************************************************************/
+@@ -1092,7 +1120,17 @@
+     }
+ 
+     panels_profile_name = mc_config_get_full_path (MC_PANELS_FILE);
++#ifdef WITH_TABS
++    tabs_sessions_folder = mc_config_get_full_path (MC_TABS_SESSION_SUBDIR);
+ 
++    tabs_options.sessions_folder = tabs_sessions_folder;
++    //memcpy(tabs_options.sessions_folder, tabs_sessions_folder, strlen(tabs_sessions_folder) + 1);
++
++    if (!exist_file (tabs_sessions_folder))
++    {
++        mkdir (tabs_sessions_folder, S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
++    }
++#endif
+     mc_global.main_config = mc_config_init (profile, FALSE);
+ 
+     if (!exist_file (panels_profile_name))
+@@ -1103,6 +1141,9 @@
+     load_config ();
+     load_layout ();
+     panels_load_options ();
++#ifdef WITH_TABS
++    tabs_load_options ();
++#endif
+     load_panelize ();
+ 
+     /* Load time formats */
+@@ -1200,6 +1241,9 @@
+         save_config ();
+         save_layout ();
+         panels_save_options ();
++#ifdef WITH_TABS
++        tabs_save_options ();
++#endif
+         save_panelize ();
+         /* directory_history_save (); */
+ 
+@@ -1255,6 +1299,9 @@
+     g_free (mc_global.tty.setup_color_string);
+     g_free (profile_name);
+     g_free (panels_profile_name);
++#ifdef WITH_TABS
++    g_free (tabs_sessions_folder);
++#endif
+     mc_config_deinit (mc_global.main_config);
+     mc_config_deinit (mc_global.panels_config);
+ 
+@@ -1543,4 +1590,45 @@
+                         panel->user_mini_status);
+ }
+ 
++#ifdef WITH_TABS
++/**
++  Load tabs options from [Tabs] section.
++*/
++void
++tabs_load_options (void)
++{
++    if (mc_config_has_group (mc_global.main_config, CONFIG_TABS_SECTION))
++    {
++        size_t i;
++
++        for (i = 0; tabs_ini_options[i].opt_name != NULL; i++)
++            *tabs_ini_options[i].opt_addr =
++                mc_config_get_bool (mc_global.main_config, CONFIG_TABS_SECTION,
++                                    tabs_ini_options[i].opt_name, *tabs_ini_options[i].opt_addr);
++
++        tabs_options.open_where = mc_config_get_int (mc_global.main_config, CONFIG_TABS_SECTION,
++                                                     "open_where", (int) tabs_options.open_where);
++
++        tabs_options.bar_position = mc_config_get_int (mc_global.main_config, CONFIG_TABS_SECTION,
++                                                       "bar_position",
++                                                       (int) tabs_options.bar_position);
++    }
++}
++
++void
++tabs_save_options (void)
++{
++    size_t i;
++
++    for (i = 0; tabs_ini_options[i].opt_name != NULL; i++)
++        mc_config_set_bool (mc_global.main_config, CONFIG_TABS_SECTION,
++                            tabs_ini_options[i].opt_name, *tabs_ini_options[i].opt_addr);
++
++    mc_config_set_int (mc_global.main_config, CONFIG_TABS_SECTION,
++                       "open_where", (int) tabs_options.open_where);
++
++    mc_config_set_int (mc_global.main_config, CONFIG_TABS_SECTION,
++                       "bar_position", (int) tabs_options.bar_position);
++}
++#endif
+ /* --------------------------------------------------------------------------------------------- */
+--- a/src/setup.h
++++ b/src/setup.h
+@@ -29,6 +29,23 @@
+     QSEARCH_NUM
+ } qsearch_mode_t;
+ 
++#ifdef WITH_TABS
++typedef enum
++{
++    BEFORE_CURRENT = 0,
++    AFTER_CURRENT = 1,
++    AT_END = 2,
++    AT_BEGINNING = 3,
++    TABS_NUM
++} tabs_open_t;
++
++typedef enum
++{
++    TOP = 0,
++    BOTTOM = 1,
++    POS_NUM
++} bar_position_t;
++#endif
+ /*** structures declarations (and typedefs of structures)*****************************************/
+ 
+ /* panels ini options; [Panels] section */
+@@ -57,6 +74,18 @@
+     panel_select_flags_t select_flags;  /* Select/unselect file flags */
+ } panels_options_t;
+ 
++#ifdef WITH_TABS
++typedef struct
++{
++    tabs_open_t open_where;     /* Where to open a new tab */
++    gboolean hide_tabs;         /* If TRUE, hide the tabs when only one tab */
++    gboolean restore_on_load;   /* If TRUE, restore tabs when starting mc */
++    gboolean highlight_current_tab;     /* If TRUE, highlight with an * the current tab in the other panel */
++    char *sessions_folder;      /* If TRUE, restore tabs when starting mc */
++    bar_position_t bar_position;        /* Where to place the tabs bar */
++} tabs_options_t;
++#endif
++
+ typedef struct macro_action_t
+ {
+     long action;
+@@ -101,6 +130,9 @@
+ extern gboolean editor_ask_filename_before_edit;
+ 
+ extern panels_options_t panels_options;
++#ifdef WITH_TABS
++extern tabs_options_t tabs_options;
++#endif
+ 
+ extern panel_view_mode_t startup_left_mode;
+ extern panel_view_mode_t startup_right_mode;
+@@ -158,6 +190,11 @@
+ 
+ void panel_load_setup (WPanel * panel, const char *section);
+ void panel_save_setup (WPanel * panel, const char *section);
++
++#ifdef WITH_TABS
++void tabs_save_options (void);
++void tabs_load_options (void);
++#endif
+ 
+ /*** inline functions ****************************************************************************/
+ 
+--- a/lib/mcconfig/paths.c
++++ b/lib/mcconfig/paths.c
+@@ -77,6 +77,9 @@
+ 
+     /* data */
+     { "skins",                               &mc_data_str, MC_SKINS_DIR },
++#ifdef WITH_TABS
++    { "tabs.sessions",                         &mc_config_str, MC_TABS_SESSION_SUBDIR}, 
++#endif
+     { "fish",                                &mc_data_str, FISH_PREFIX },
+     { "ashrc",                               &mc_data_str, "ashrc" },
+     { "bashrc",                              &mc_data_str, "bashrc" },
+--- a/lib/skin/colors.c
++++ b/lib/skin/colors.c
+@@ -249,6 +249,7 @@
+     REVERSE_COLOR = mc_skin_color_get ("core", "reverse");
+     HEADER_COLOR = mc_skin_color_get ("core", "header");
+     COMMAND_MARK_COLOR = mc_skin_color_get ("core", "commandlinemark");
++    SHADOW_COLOR = mc_skin_color_get ("core", "shadow");
+ 
+     COLOR_NORMAL = mc_skin_color_get ("dialog", "_default_");
+     COLOR_FOCUS = mc_skin_color_get ("dialog", "dfocus");
+--- a/lib/tty/tty-internal.h
++++ b/lib/tty/tty-internal.h
+@@ -42,6 +42,8 @@
+ void tty_init_xterm_support (gboolean is_xterm);
+ int tty_lowlevel_getch (void);
+ 
++void tty_colorize_area (int y, int x, int rows, int cols, int color);
++
+ /*** inline functions ****************************************************************************/
+ 
+ #endif /* MC_TTY_INTERNAL_H */
+--- a/lib/tty/tty-ncurses.c
++++ b/lib/tty/tty-ncurses.c
+@@ -48,6 +48,7 @@
+ 
+ #include "tty-internal.h"       /* mc_tty_normalize_from_utf8() */
+ #include "tty.h"
++#include "color.h"              /* tty_setcolor */
+ #include "color-internal.h"
+ #include "key.h"
+ #include "mouse.h"
+@@ -120,6 +121,44 @@
+ }
+ 
+ /* --------------------------------------------------------------------------------------------- */
++
++/**
++ * Get visible part of area.
++ *
++ * @returns TRUE if any part of area is in screen bounds, FALSE otherwise.
++ */
++static gboolean
++tty_clip (int *y, int *x, int *rows, int *cols)
++{
++    if (*y < 0)
++    {
++        *rows += *y;
++
++        if (*rows <= 0)
++            return FALSE;
++
++        *y = 0;
++    }
++
++    if (*x < 0)
++    {
++        *cols += *x;
++
++        if (*cols <= 0)
++            return FALSE;
++
++        *x = 0;
++    }
++
++    if (*y + *rows > LINES)
++        *rows = LINES - *y;
++    if (*x + *cols > COLS)
++        *cols = COLS - *x;
++
++    return TRUE;
++}
++
++/* --------------------------------------------------------------------------------------------- */
+ /*** public functions ****************************************************************************/
+ /* --------------------------------------------------------------------------------------------- */
+ 
+@@ -494,31 +533,9 @@
+ {
+     int i;
+ 
+-    if (y < 0)
+-    {
+-        rows += y;
++    if (!tty_clip (&y, &x, &rows, &cols))
++        return;
+ 
+-        if (rows <= 0)
+-            return;
+-
+-        y = 0;
+-    }
+-
+-    if (x < 0)
+-    {
+-        cols += x;
+-
+-        if (cols <= 0)
+-            return;
+-
+-        x = 0;
+-    }
+-
+-    if (y + rows > LINES)
+-        rows = LINES - y;
+-    if (x + cols > COLS)
+-        cols = COLS - x;
+-
+     for (i = 0; i < rows; i++)
+     {
+         move (y + i, x);
+@@ -529,6 +546,38 @@
+ 
+     mc_curs_row = y;
+     mc_curs_col = x;
++}
++
++/* --------------------------------------------------------------------------------------------- */
++
++void
++tty_colorize_area (int y, int x, int rows, int cols, int color)
++{
++    cchar_t *ctext;
++    wchar_t wch[10];            /* TODO not sure if the length is correct */
++    attr_t attrs;
++    short color_pair;
++
++    if (!use_colors || !tty_clip (&y, &x, &rows, &cols))
++        return;
++
++    tty_setcolor (color);
++    ctext = g_malloc (sizeof (cchar_t) * (cols + 1));
++
++    for (int row = 0; row < rows; row++)
++    {
++        mvin_wchnstr (y + row, x, ctext, cols);
++
++        for (int col = 0; col < cols; col++)
++        {
++            getcchar (&ctext[col], wch, &attrs, &color_pair, NULL);
++            setcchar (&ctext[col], wch, attrs, color, NULL);
++        }
++
++        mvadd_wchnstr (y + row, x, ctext, cols);
++    }
++
++    g_free (ctext);
+ }
+ 
+ /* --------------------------------------------------------------------------------------------- */
+--- a/lib/tty/tty-slang.c
++++ b/lib/tty/tty-slang.c
+@@ -623,6 +623,15 @@
+ /* --------------------------------------------------------------------------------------------- */
+ 
+ void
++tty_colorize_area (int y, int x, int rows, int cols, int color)
++{
++    if (use_colors)
++        SLsmg_set_color_in_region (color, y, x, rows, cols);
++}
++
++/* --------------------------------------------------------------------------------------------- */
++
++void
+ tty_set_alt_charset (gboolean alt_charset)
+ {
+     SLsmg_set_char_set ((int) alt_charset);
+--- a/lib/tty/tty.c
++++ b/lib/tty/tty.c
+@@ -264,6 +264,17 @@
+ 
+ /* --------------------------------------------------------------------------------------------- */
+ 
++void
++tty_draw_box_shadow (int y, int x, int rows, int cols, int shadow_color)
++{
++    /* draw right shadow */
++    tty_colorize_area (y + 1, x + cols, rows - 1, 2, shadow_color);
++    /* draw bottom shadow */
++    tty_colorize_area (y + rows, x + 2, 1, cols, shadow_color);
++}
++
++/* --------------------------------------------------------------------------------------------- */
++
+ char *
+ mc_tty_normalize_from_utf8 (const char *str)
+ {
+--- a/lib/tty/tty.h
++++ b/lib/tty/tty.h
+@@ -126,6 +126,7 @@
+ extern void tty_draw_hline (int y, int x, int ch, int len);
+ extern void tty_draw_vline (int y, int x, int ch, int len);
+ extern void tty_draw_box (int y, int x, int rows, int cols, gboolean single);
++extern void tty_draw_box_shadow (int y, int x, int rows, int cols, int shadow_color);
+ extern void tty_fill_region (int y, int x, int rows, int cols, unsigned char ch);
+ 
+ extern int tty_resize (int fd);
+--- a/lib/widget/frame.c
++++ b/lib/widget/frame.c
+@@ -76,6 +76,9 @@
+ 
+     colors = widget_get_colors (w);
+ 
++    if (mc_global.tty.shadows)
++        tty_draw_box_shadow (w->y, w->x, w->lines, w->cols, SHADOW_COLOR);
++
+     tty_setcolor (colors[FRAME_COLOR_NORMAL]);
+     tty_fill_region (w->y, w->x, w->lines, w->cols, ' ');
+     tty_draw_box (w->y + d, w->x + d, w->lines - 2 * d, w->cols - 2 * d, f->single);
+--- a/lib/widget/menu.c
++++ b/lib/widget/menu.c
+@@ -187,6 +187,10 @@
+     if (column + menu->max_entry_len + 5 > (gsize) w->cols)
+         column = w->cols - menu->max_entry_len - 5;
+ 
++    if (mc_global.tty.shadows)
++        tty_draw_box_shadow (w->y + 1, w->x + column, count + 2, menu->max_entry_len + 5,
++                             SHADOW_COLOR);
++
+     tty_setcolor (MENU_ENTRY_COLOR);
+     tty_draw_box (w->y + 1, w->x + column, count + 2, menu->max_entry_len + 5, FALSE);
+ 
+--- a/lib/widget/widget-common.c
++++ b/lib/widget/widget-common.c
+@@ -491,7 +491,7 @@
+   */
+ 
+ gboolean
+-widget_is_active (const void *w)
++widget_is_active (const Widget *w)
+ {
+     const WGroup *owner;
+ 
+--- a/lib/widget/widget-common.h
++++ b/lib/widget/widget-common.h
+@@ -210,7 +210,7 @@
+ void widget_selectcolor (Widget * w, gboolean focused, gboolean hotkey);
+ cb_ret_t widget_draw (Widget * w);
+ void widget_erase (Widget * w);
+-gboolean widget_is_active (const void *w);
++gboolean widget_is_active (const Widget *w);
+ gboolean widget_overlapped (const Widget * a, const Widget * b);
+ void widget_replace (Widget * old, Widget * new);
+ void widget_select (Widget * w);
+--- a/misc/skins/dark.ini
++++ b/misc/skins/dark.ini
+@@ -39,6 +39,7 @@
+     header = yellow;black
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = brightcyan;blue
+--- a/misc/skins/darkfar.ini
++++ b/misc/skins/darkfar.ini
+@@ -39,6 +39,7 @@
+     header = yellow;black
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = brightcyan;blue
+--- a/misc/skins/default.ini
++++ b/misc/skins/default.ini
+@@ -39,6 +39,7 @@
+     header = yellow;blue
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = black;lightgray
+--- a/misc/skins/double-lines.ini
++++ b/misc/skins/double-lines.ini
+@@ -39,6 +39,7 @@
+     header = yellow;blue
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = black;lightgray
+--- a/misc/skins/featured-plus.ini
++++ b/misc/skins/featured-plus.ini
+@@ -41,6 +41,7 @@
+     header = yellow;blue
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = black;lightgray
+--- a/misc/skins/featured.ini
++++ b/misc/skins/featured.ini
+@@ -41,6 +41,7 @@
+     header = yellow;blue
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = black;lightgray
+--- a/misc/skins/gotar.ini
++++ b/misc/skins/gotar.ini
+@@ -36,6 +36,7 @@
+     header = brightred;
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = brightcyan;blue
+--- a/misc/skins/gray-green-purple256.ini
++++ b/misc/skins/gray-green-purple256.ini
+@@ -45,6 +45,7 @@
+     reverse =
+     commandlinemark = ;main1
+     header = main2
++    shadow = black;gray12
+ 
+ [dialog]
+     _default_ = black;bgdarker
+--- a/misc/skins/gray-orange-blue256.ini
++++ b/misc/skins/gray-orange-blue256.ini
+@@ -45,6 +45,7 @@
+     reverse =
+     commandlinemark = ;main1
+     header = main2
++    shadow = black;gray12
+ 
+ [dialog]
+     _default_ = black;bgdarker
+--- a/misc/skins/julia256.ini
++++ b/misc/skins/julia256.ini
+@@ -42,6 +42,7 @@
+     header = yellow;color237
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = black;lightgray
+--- a/misc/skins/mc46.ini
++++ b/misc/skins/mc46.ini
+@@ -39,6 +39,7 @@
+     header = yellow;blue
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = black;lightgray
+--- a/misc/skins/modarcon16-defbg.ini
++++ b/misc/skins/modarcon16-defbg.ini
+@@ -81,6 +81,7 @@
+     disabled = color8;color7
+     #inputhistory =
+     #commandhistory =
++    shadow = color7;color0
+ 
+ [dialog]
+     _default_ = color0;color7
+--- a/misc/skins/modarcon16.ini
++++ b/misc/skins/modarcon16.ini
+@@ -81,6 +81,7 @@
+     disabled = color8;color7
+     #inputhistory =
+     #commandhistory =
++    shadow = color7;color0
+ 
+ [dialog]
+     _default_ = color0;color7
+--- a/misc/skins/modarcon16root-defbg.ini
++++ b/misc/skins/modarcon16root-defbg.ini
+@@ -81,6 +81,7 @@
+     disabled = color8;color7
+     #inputhistory =
+     #commandhistory =
++    shadow = color7;color0
+ 
+ [dialog]
+     _default_ = color0;color7
+--- a/misc/skins/modarcon16root.ini
++++ b/misc/skins/modarcon16root.ini
+@@ -81,6 +81,7 @@
+     disabled = color8;color7
+     #inputhistory =
+     #commandhistory =
++    shadow = color7;color0
+ 
+ [dialog]
+     _default_ = color0;color7
+--- a/misc/skins/modarin256-defbg.ini
++++ b/misc/skins/modarin256-defbg.ini
+@@ -81,6 +81,7 @@
+     disabled = color246;color239
+     #inputhistory =
+     #commandhistory =
++    shadow = color240;color0
+ 
+ [dialog]
+     _default_ = color252;color239
+--- a/misc/skins/modarin256.ini
++++ b/misc/skins/modarin256.ini
+@@ -81,6 +81,7 @@
+     disabled = color246;color239
+     #inputhistory =
+     #commandhistory =
++    shadow = color240;color0
+ 
+ [dialog]
+     _default_ = color252;color239
+--- a/misc/skins/modarin256root-defbg.ini
++++ b/misc/skins/modarin256root-defbg.ini
+@@ -81,6 +81,7 @@
+     disabled = color246;color239
+     #inputhistory =
+     #commandhistory =
++    shadow = color240;color0
+ 
+ [dialog]
+     _default_ = color252;color239
+--- a/misc/skins/modarin256root.ini
++++ b/misc/skins/modarin256root.ini
+@@ -81,6 +81,7 @@
+     disabled = color246;color239
+     #inputhistory =
+     #commandhistory =
++    shadow = color240;color0
+ 
+ [dialog]
+     _default_ = color252;color239
+--- a/misc/skins/nicedark.ini
++++ b/misc/skins/nicedark.ini
+@@ -39,6 +39,7 @@
+     header = lightgray;black
+     inputhistory =
+     commandhistory =
++    shadow = gray;black
+ 
+ [dialog]
+     _default_ = lightgray;black
+--- a/misc/skins/sand256.ini
++++ b/misc/skins/sand256.ini
+@@ -94,6 +94,7 @@
+     reverse = ;rgb452
+     commandlinemark = white;gray
+     header = red;;italic
++    shadow = black;rgb221
+ 
+ [dialog]
+     _default_ = black;rgb553
+--- a/misc/skins/seasons-autumn16M.ini
++++ b/misc/skins/seasons-autumn16M.ini
+@@ -65,6 +65,8 @@
+     DialogFocus = #69880c
+     Input = #b5c400
+     PaleFg = #555
++    ShadowFg = #7f7f55
++    ShadowBg = #4c1002
+     Error = #840000
+     ErrorFocus = #b00
+     Top = #ff9909
+@@ -106,6 +108,7 @@
+     reverse = #000;Bottom
+     commandlinemark = #000;DialogFocus
+     header = HeaderFg
++    shadow = ShadowFg;ShadowBg
+ 
+ [dialog]
+     _default_ = #000;Dialog
+--- a/misc/skins/seasons-spring16M.ini
++++ b/misc/skins/seasons-spring16M.ini
+@@ -65,6 +65,8 @@
+     DialogFocus = #b3de85
+     Input = Main
+     PaleFg = #777
++    ShadowFg = #000
++    ShadowBg = #797f73
+     Error = #c62b41
+     ErrorFocus = #e16d7e
+     Top = #f699a6
+@@ -106,6 +108,7 @@
+     reverse = #000;Bottom
+     commandlinemark = #000;DialogFocus
+     header = HeaderFg
++    shadow = ShadowFg;ShadowBg
+ 
+ [dialog]
+     _default_ = #000;Dialog
+--- a/misc/skins/seasons-summer16M.ini
++++ b/misc/skins/seasons-summer16M.ini
+@@ -65,6 +65,8 @@
+     DialogFocus = #f864f6
+     Input = #d7ffad
+     PaleFg = #777
++    ShadowFg = #000
++    ShadowBg = #7f7659
+     Error = #d40707
+     ErrorFocus = #db7b7b
+     Top = #46cef3
+@@ -106,6 +108,7 @@
+     reverse = #000;Bottom
+     commandlinemark = #000;DialogFocus
+     header = HeaderFg
++    shadow = ShadowFg;ShadowBg
+ 
+ [dialog]
+     _default_ = #000;Dialog
+--- a/misc/skins/seasons-winter16M.ini
++++ b/misc/skins/seasons-winter16M.ini
+@@ -65,6 +65,8 @@
+     DialogFocus = #afbad8
+     Input = Main
+     PaleFg = #777
++    ShadowFg = #000
++    ShadowBg = #727176
+     Error = #3c4766
+     ErrorFocus = #586896
+     Top = #6b99d7
+@@ -106,6 +108,7 @@
+     reverse = #000;Bottom
+     commandlinemark = #000;DialogFocus
+     header = HeaderFg
++    shadow = ShadowFg;ShadowBg
+ 
+ [dialog]
+     _default_ = #000;Dialog
+--- a/misc/skins/xoria256.ini
++++ b/misc/skins/xoria256.ini
+@@ -82,6 +82,8 @@
+     #commandhistory =
+     #commandlinemark = black;lightgray
+ 
++    shadow = color239;black
++
+ [dialog]
+     _default_ = black;color250
+     dhotnormal = color88;;
+--- a/misc/skins/yadt256-defbg.ini
++++ b/misc/skins/yadt256-defbg.ini
+@@ -48,6 +48,7 @@
+     disabled = color246;color239
+     #inputhistory =
+     #commandhistory =
++    shadow = color239;black
+ 
+ [dialog]
+     _default_ = color252;color239
+--- a/misc/skins/yadt256.ini
++++ b/misc/skins/yadt256.ini
+@@ -47,6 +47,7 @@
+     disabled = color246;color239
+     #inputhistory =
+     #commandhistory =
++    shadow = color239;black
+ 
+ [dialog]
+     _default_ = color252;color239
+--- a/src/filemanager/boxes.c
++++ b/src/filemanager/boxes.c
+@@ -42,6 +42,7 @@
+ #include "lib/global.h"
+ 
+ #include "lib/tty/tty.h"
++#include "lib/tty/color.h"      /* tty_use_colors() */
+ #include "lib/tty/key.h"        /* XCTRL and ALT macros  */
+ #include "lib/skin.h"           /* INPUT_COLOR */
+ #include "lib/mcconfig.h"       /* Load/save user formats */
+@@ -119,6 +120,8 @@
+ static WListbox *bg_list = NULL;
+ #endif /* ENABLE_BACKGROUND */
+ 
++static unsigned long shadows_id;
++
+ /* --------------------------------------------------------------------------------------------- */
+ /*** file scope functions ************************************************************************/
+ /* --------------------------------------------------------------------------------------------- */
+@@ -273,6 +276,38 @@
+ /* --------------------------------------------------------------------------------------------- */
+ 
+ static cb_ret_t
++appearance_box_callback (Widget * w, Widget * sender, widget_msg_t msg, int parm, void *data)
++{
++    switch (msg)
++    {
++    case MSG_INIT:
++        if (!tty_use_colors ())
++        {
++            Widget *shadow;
++
++            shadow = widget_find_by_id (w, shadows_id);
++            CHECK (shadow)->state = FALSE;
++            widget_disable (shadow, TRUE);
++        }
++        return MSG_HANDLED;
++
++    case MSG_NOTIFY:
++        if (sender != NULL && sender->id == shadows_id)
++        {
++            mc_global.tty.shadows = CHECK (sender)->state;
++            repaint_screen ();
++            return MSG_HANDLED;
++        }
++        return MSG_NOT_HANDLED;
++
++    default:
++        return dlg_default_callback (w, sender, msg, parm, data);
++    }
++}
++
++/* --------------------------------------------------------------------------------------------- */
++
++static cb_ret_t
+ panel_listing_callback (Widget * w, Widget * sender, widget_msg_t msg, int parm, void *data)
+ {
+     switch (msg)
+@@ -590,6 +625,8 @@
+ void
+ appearance_box (void)
+ {
++    gboolean shadows = mc_global.tty.shadows;
++
+     current_skin_name = g_strdup (mc_skin__default.name);
+     skin_names = mc_skin_list ();
+ 
+@@ -602,6 +639,8 @@
+                 QUICK_BUTTON (str_fit_to_term (skin_name_to_label (current_skin_name), 20, J_LEFT_FIT),
+                               B_USER, sel_skin_button, NULL),
+             QUICK_STOP_COLUMNS,
++            QUICK_SEPARATOR (TRUE),
++            QUICK_CHECKBOX (N_("&Shadows"), &mc_global.tty.shadows, &shadows_id),
+             QUICK_BUTTONS_OK_CANCEL,
+             QUICK_END
+             /* *INDENT-ON* */
+@@ -610,14 +649,17 @@
+         quick_dialog_t qdlg = {
+             -1, -1, 54,
+             N_("Appearance"), "[Appearance]",
+-            quick_widgets, dlg_default_callback, NULL
++            quick_widgets, appearance_box_callback, NULL
+         };
+ 
+         if (quick_dialog (&qdlg) == B_ENTER)
+             mc_config_set_string (mc_global.main_config, CONFIG_APP_SECTION, "skin",
+                                   current_skin_name);
+         else
++        {
+             skin_apply (NULL);
++            mc_global.tty.shadows = shadows;
++        }
+     }
+ 
+     g_free (current_skin_name);
+@@ -707,6 +749,55 @@
+ 
+     update_panels (UP_RELOAD, UP_KEEPSEL);
+ }
++
++#ifdef WITH_TABS
++void
++tabs_options_box (void)
++{
++    const char *open_where_options[] = {
++        N_("&Before current tab"),
++        N_("&After current tab"),
++        N_("At &end of tab bar"),
++        N_("At be&ginning of tab bar")
++    };
++
++    const char *bar_position_options[] = {
++        N_("&Top"),
++        N_("&Bottom")
++    };
++
++    {
++        quick_widget_t quick_widgets[] = {
++            /* *INDENT-OFF* */
++            QUICK_START_GROUPBOX (N_("Open tabs")),
++                QUICK_RADIO (TABS_NUM, open_where_options, (int *) &tabs_options.open_where,
++                             NULL),
++            QUICK_STOP_GROUPBOX,
++            QUICK_START_GROUPBOX (N_("Tabs bar position")),
++                QUICK_RADIO (POS_NUM, bar_position_options, (int *) &tabs_options.bar_position,
++                             NULL),
++            QUICK_STOP_GROUPBOX,
++            QUICK_CHECKBOX (N_("H&ighlight current tab in the other panel"), &tabs_options.highlight_current_tab, NULL),
++            QUICK_CHECKBOX (N_("&Hide tab bar if only one tab"), &tabs_options.hide_tabs, NULL),
++            QUICK_CHECKBOX (N_("&Restore tabs when starting"), &tabs_options.restore_on_load, NULL),
++            QUICK_BUTTONS_OK_CANCEL,
++            QUICK_END
++            /* *INDENT-ON* */
++        };
++
++        quick_dialog_t qdlg = {
++            -1, -1, 60,
++            N_("Tabs options"), "[Tabs options]",
++            quick_widgets, NULL, NULL
++        };
++
++        if (quick_dialog (&qdlg) != B_ENTER)
++            return;
++    }
++	//set_panel_dirbox_yoffset()
++    update_panels (UP_RELOAD, UP_KEEPSEL);
++}
++#endif
+ 
+ /* --------------------------------------------------------------------------------------------- */
+ 
+--- a/src/filemanager/boxes.h
++++ b/src/filemanager/boxes.h
+@@ -21,6 +21,9 @@
+ void configure_box (void);
+ void appearance_box (void);
+ void panel_options_box (void);
++#ifdef WITH_TABS
++void tabs_options_box (void);
++#endif
+ int panel_listing_box (WPanel * p, int num, char **user, char **mini, gboolean * use_msformat,
+                        int *brief_cols);
+ const panel_field_t *sort_box (dir_sort_options_t * op, const panel_field_t * sort_field);
+--- a/src/filemanager/chattr.c
++++ b/src/filemanager/chattr.c
+@@ -865,6 +865,8 @@
+         break;
+ 
+     default:
++        /* return MOU_UNHANDLED */
++        event->result.abort = TRUE;
+         break;
+     }
+ }
+--- a/src/filemanager/cmd.c
++++ b/src/filemanager/cmd.c
+@@ -1415,7 +1415,7 @@
+         status_msg_init (STATUS_MSG (&dsm), _("Directory scanning"), 0, dirsize_status_init_cb,
+                          dirsize_status_update_cb, dirsize_status_deinit_cb);
+ 
+-        if (compute_dir_size (p, &dsm, &dir_count, &count, &total, TRUE) == FILE_CONT)
++        if (compute_dir_size (p, &dsm, &dir_count, &count, &total, FALSE) == FILE_CONT)
+         {
+             entry->st.st_size = (off_t) total;
+             entry->f.dir_size_computed = 1;
+@@ -1462,7 +1462,7 @@
+             gboolean ok;
+ 
+             p = vfs_path_from_str (panel->dir.list[i].fname);
+-            ok = compute_dir_size (p, &dsm, &dir_count, &count, &total, TRUE) != FILE_CONT;
++            ok = compute_dir_size (p, &dsm, &dir_count, &count, &total, FALSE) != FILE_CONT;
+             vfs_path_free (p);
+             if (ok)
+                 break;
+--- a/src/filemanager/file.c
++++ b/src/filemanager/file.c
+@@ -614,7 +614,7 @@
+ static FileProgressStatus
+ do_compute_dir_size (const vfs_path_t * dirname_vpath, dirsize_status_msg_t * dsm,
+                      size_t * dir_count, size_t * ret_marked, uintmax_t * ret_total,
+-                     gboolean compute_symlinks)
++                     mc_stat_fn stat_func)
+ {
+     static guint64 timestamp = 0;
+     /* update with 25 FPS rate */
+@@ -627,21 +627,6 @@
+     struct dirent *dirent;
+     FileProgressStatus ret = FILE_CONT;
+ 
+-    if (!compute_symlinks)
+-    {
+-        res = mc_lstat (dirname_vpath, &s);
+-        if (res != 0)
+-            return ret;
+-
+-        /* don't scan symlink to directory */
+-        if (S_ISLNK (s.st_mode))
+-        {
+-            (*ret_marked)++;
+-            *ret_total += (uintmax_t) s.st_size;
+-            return ret;
+-        }
+-    }
+-
+     (*dir_count)++;
+ 
+     dir = mc_opendir (dirname_vpath);
+@@ -657,13 +642,13 @@
+ 
+         tmp_vpath = vfs_path_append_new (dirname_vpath, dirent->d_name, (char *) NULL);
+ 
+-        res = mc_lstat (tmp_vpath, &s);
++        res = stat_func (tmp_vpath, &s);
+         if (res == 0)
+         {
+             if (S_ISDIR (s.st_mode))
+                 ret =
+                     do_compute_dir_size (tmp_vpath, dsm, dir_count, ret_marked, ret_total,
+-                                         compute_symlinks);
++                                         stat_func);
+             else
+             {
+                 ret = FILE_CONT;
+@@ -700,27 +685,29 @@
+ 
+ static FileProgressStatus
+ panel_compute_totals (const WPanel * panel, dirsize_status_msg_t * sm, size_t * ret_count,
+-                      uintmax_t * ret_total, gboolean compute_symlinks)
++                      uintmax_t * ret_total, gboolean follow_symlinks)
+ {
+     int i;
+     size_t dir_count = 0;
++    mc_stat_fn stat_func = follow_symlinks ? mc_stat : mc_lstat;
+ 
+     for (i = 0; i < panel->dir.len; i++)
+     {
+-        struct stat *s;
++        const file_entry_t *fe = &panel->dir.list[i];
++        const struct stat *s;
+ 
+-        if (!panel->dir.list[i].f.marked)
++        if (fe->f.marked == 0)
+             continue;
+ 
+-        s = &panel->dir.list[i].st;
++        s = &fe->st;
+ 
+-        if (S_ISDIR (s->st_mode))
++        if (S_ISDIR (s->st_mode) || (follow_symlinks && link_isdir (fe) && fe->f.stale_link == 0))
+         {
+             vfs_path_t *p;
+             FileProgressStatus status;
+ 
+-            p = vfs_path_append_new (panel->cwd_vpath, panel->dir.list[i].fname, (char *) NULL);
+-            status = compute_dir_size (p, sm, &dir_count, ret_count, ret_total, compute_symlinks);
++            p = vfs_path_append_new (panel->cwd_vpath, fe->fname, (char *) NULL);
++            status = do_compute_dir_size (p, sm, &dir_count, ret_count, ret_total, stat_func);
+             vfs_path_free (p);
+ 
+             if (status != FILE_CONT)
+@@ -754,6 +741,7 @@
+     if (verbose && compute_totals)
+     {
+         dirsize_status_msg_t dsm;
++        gboolean stale_link = FALSE;
+ 
+         memset (&dsm, 0, sizeof (dsm));
+         dsm.allow_skip = TRUE;
+@@ -766,12 +754,15 @@
+         if (source == NULL)
+             status = panel_compute_totals (panel, &dsm, &ctx->progress_count, &ctx->progress_bytes,
+                                            ctx->follow_links);
+-        else if (S_ISDIR (source_stat->st_mode))
++        else if (S_ISDIR (source_stat->st_mode)
++                 || (ctx->follow_links
++                     && file_is_symlink_to_dir (source, (struct stat *) source_stat, &stale_link)
++                     && !stale_link))
+         {
+             size_t dir_count = 0;
+ 
+-            status = compute_dir_size (source, &dsm, &dir_count, &ctx->progress_count,
+-                                       &ctx->progress_bytes, ctx->follow_links);
++            status = do_compute_dir_size (source, &dsm, &dir_count, &ctx->progress_count,
++                                          &ctx->progress_bytes, ctx->stat_func);
+         }
+         else
+         {
+@@ -3196,10 +3187,10 @@
+ FileProgressStatus
+ compute_dir_size (const vfs_path_t * dirname_vpath, dirsize_status_msg_t * sm,
+                   size_t * ret_dir_count, size_t * ret_marked_count, uintmax_t * ret_total,
+-                  gboolean compute_symlinks)
++                  gboolean follow_symlinks)
+ {
+     return do_compute_dir_size (dirname_vpath, sm, ret_dir_count, ret_marked_count, ret_total,
+-                                compute_symlinks);
++                                follow_symlinks ? mc_stat : mc_lstat);
+ }
+ 
+ /* --------------------------------------------------------------------------------------------- */
+--- a/src/filemanager/file.h
++++ b/src/filemanager/file.h
+@@ -62,7 +62,7 @@
+ /* return value is FILE_CONT or FILE_ABORT */
+ FileProgressStatus compute_dir_size (const vfs_path_t * dirname_vpath, dirsize_status_msg_t * sm,
+                                      size_t * ret_dir_count, size_t * ret_marked_count,
+-                                     uintmax_t * ret_total, gboolean compute_symlinks);
++                                     uintmax_t * ret_total, gboolean follow_symlinks);
+ 
+ void dirsize_status_init_cb (status_msg_t * sm);
+ int dirsize_status_update_cb (status_msg_t * sm);
+--- a/src/filemanager/layout.c
++++ b/src/filemanager/layout.c
+@@ -1141,6 +1141,15 @@
+                     x = panels_layout.left_panel_size;
+             }
+         }
++#ifdef WITH_TABS
++        if (old_type == view_listing)
++        {
++            Widget *_w = panels[num].widget;
++            WPanel *_p = PANEL (_w);
++            _p->tabs.do_not_delete = 1;
++            change_tab (_p, TABDIR_ABSOLUTE, _p->tabs.list);
++        }
++#endif
+     }
+ 
+     /* Restoring saved path from panels.ini for nonlist panel */
+@@ -1275,6 +1284,10 @@
+         panelswap (selected);
+         panelswap (is_panelized);
+         panelswap (dir_stat);
++#ifdef WITH_TABS
++        panelswap (tabs.list);
++        panelswap (tabs.current);
++#endif
+ #undef panelswap
+ 
+         panel1->searching = FALSE;
+@@ -1554,5 +1567,18 @@
+         (void) fflush (stdout);
+     }
+ }
++
++#ifdef WITH_TABS
++WPanel *
++get_target_panel (int menu)
++{
++    WPanel *p = PANEL (panels[menu].widget);
++    if (menu == -1)
++    {
++        return current_panel;
++    }
++    return p;
++}
++#endif
+ 
+ /* --------------------------------------------------------------------------------------------- */
+--- a/src/filemanager/layout.h
++++ b/src/filemanager/layout.h
+@@ -69,6 +69,10 @@
+ panel_view_mode_t get_other_type (void);
+ int get_current_index (void);
+ int get_other_index (void);
++#ifdef WITH_TABS
++WPanel *get_target_panel (int menu);
++#endif
++
+ const char *get_nth_panel_name (int num);
+ 
+ Widget *get_panel_widget (int idx);
+--- a/src/filemanager/midnight.c
++++ b/src/filemanager/midnight.c
+@@ -228,6 +228,17 @@
+     entries = g_list_prepend (entries, menu_separator_create ());
+     entries = g_list_prepend (entries, menu_entry_create (_("&Rescan"), CK_Reread));
+ 
++#ifdef WITH_TABS
++    entries = g_list_prepend (entries, menu_separator_create ());
++    entries = g_list_prepend (entries, menu_entry_create (_("&Create tab"), CK_CreateTab));
++    entries = g_list_prepend (entries, menu_entry_create (_("Cl&ose tab"), CK_CloseTab));
++    entries = g_list_prepend (entries, menu_entry_create (_("Re&name tab"), CK_RenameTab));
++    entries = g_list_prepend (entries, menu_entry_create (_("Ne&xt tab"), CK_NextTab));
++    entries = g_list_prepend (entries, menu_entry_create (_("Pre&vious tab"), CK_PreviousTab));
++    entries = g_list_prepend (entries, menu_entry_create (_("&Move tab left"), CK_MoveTabLeft));
++    entries = g_list_prepend (entries, menu_entry_create (_("Move tab ri&ght"), CK_MoveTabRight));
++    entries = g_list_prepend (entries, menu_entry_create (_("Go to ta&b"), CK_GoToTab));
++#endif
+     return g_list_reverse (entries);
+ }
+ 
+@@ -294,7 +305,15 @@
+     entries =
+         g_list_prepend (entries, menu_entry_create (_("E&xternal panelize"), CK_ExternalPanelize));
+     entries = g_list_prepend (entries, menu_entry_create (_("Show directory s&izes"), CK_DirSize));
++#ifdef WITH_TABS
+     entries = g_list_prepend (entries, menu_separator_create ());
++    entries =
++        g_list_prepend (entries, menu_entry_create (_("Move tab to the other pane&l"), CK_MoveTab));
++    entries =
++        g_list_prepend (entries, menu_entry_create (_("Copy tab to the other pa&nel"), CK_CopyTab));
++    entries = g_list_prepend (entries, menu_entry_create (_("&Swap tabs"), CK_SwapTab));
++#endif
++    entries = g_list_prepend (entries, menu_separator_create ());
+     entries = g_list_prepend (entries, menu_entry_create (_("Command &history"), CK_History));
+     entries =
+         g_list_prepend (entries,
+@@ -342,6 +361,9 @@
+     entries = g_list_prepend (entries, menu_entry_create (_("&Configuration..."), CK_Options));
+     entries = g_list_prepend (entries, menu_entry_create (_("&Layout..."), CK_OptionsLayout));
+     entries = g_list_prepend (entries, menu_entry_create (_("&Panel options..."), CK_OptionsPanel));
++#ifdef WITH_TABS
++    entries = g_list_prepend (entries, menu_entry_create (_("&Tabs options..."), CK_TabsOptions));
++#endif
+     entries =
+         g_list_prepend (entries, menu_entry_create (_("C&onfirmation..."), CK_OptionsConfirm));
+     entries =
+@@ -354,6 +376,13 @@
+ #endif
+     entries = g_list_prepend (entries, menu_separator_create ());
+     entries = g_list_prepend (entries, menu_entry_create (_("&Save setup"), CK_SaveSetup));
++#ifdef WITH_TABS
++    entries =
++        g_list_prepend (entries, menu_entry_create (_("Save tabs sessio&n"), CK_TabsSaveSession));
++    entries =
++        g_list_prepend (entries,
++                        menu_entry_create (_("Restore tabs sessi&on"), CK_TabsRestoreSession));
++#endif
+ 
+     return g_list_reverse (entries);
+ }
+@@ -948,6 +977,16 @@
+     the_bar = buttonbar_new (mc_global.keybar_visible);
+     group_add_widget (g, the_bar);
+     midnight_set_buttonbar (the_bar);
++#ifdef WITH_TABS
++    saved_tabs = NULL;
++    if (tabs_options.restore_on_load)
++    {
++        char *title = g_new0 (char, 255);
++        strcpy (title, "default");
++        restore_tabs_session (title);
++        g_free (title);
++    }
++#endif
+ }
+ 
+ /* --------------------------------------------------------------------------------------------- */
+@@ -1329,6 +1368,54 @@
+     case CK_OptionsPanel:
+         panel_options_box ();
+         break;
++#ifdef WITH_TABS
++    case CK_TabsOptions:
++        tabs_options_box ();
++        break;
++    case CK_TabsSaveSession:
++        //svlu2312
++        save_tabs_session_custom ();
++        break;
++    case CK_TabsRestoreSession:
++        //svlu2312
++        restore_tabs_session_custom ();
++        break;
++    case CK_CreateTab:
++        new_tab (TARGET_PANEL);
++        break;
++    case CK_CloseTab:
++        close_tab (TARGET_PANEL);
++        break;
++    case CK_RenameTab:
++        rename_tab (TARGET_PANEL);
++        break;
++    case CK_NextTab:
++        // If the sender if the menu bar, then do next tab in the corresponding menu panel.
++        // Otherwise, do it in the current panel (-1)
++        change_tab (TARGET_PANEL, TABDIR_NEXT, NULL);
++        break;
++    case CK_CopyTab:
++        //copy_tab_to_other_panel ();
++        break;
++    case CK_MoveTabLeft:
++        //move_tab (TARGET_PANEL, TABDIR_PREV);
++        break;
++    case CK_MoveTabRight:
++        //move_tab (TARGET_PANEL, TABDIR_NEXT);
++        break;
++    case CK_SwapTab:
++        //swap_tabs ();
++        break;
++    case CK_MoveTab:
++        //move_tab_to_other_panel ();
++        break;
++    case CK_PreviousTab:
++        change_tab (TARGET_PANEL, TABDIR_PREV, NULL);
++        break;
++    case CK_GoToTab:
++        goto_tab (TARGET_PANEL);
++        break;
++#endif
+ #ifdef HAVE_CHARSET
+     case CK_SelectCodepage:
+         encoding_cmd ();
+@@ -1813,6 +1900,9 @@
+ {
+     gboolean ret;
+ 
++#ifdef WITH_TABS
++    char *title = g_new0 (char, 255);
++#endif
+ #ifdef USE_INTERNAL_EDIT
+     edit_stack_init ();
+ #endif
+@@ -1853,6 +1943,11 @@
+ 
+     /* Program end */
+     mc_global.midnight_shutdown = TRUE;
++#ifdef WITH_TABS
++    strcpy (title, "default");
++    save_tabs_session (title);
++    g_free (title);
++#endif
+     dialog_switch_shutdown ();
+     done_mc ();
+     dlg_destroy (midnight_dlg);
+--- a/src/filemanager/midnight.h
++++ b/src/filemanager/midnight.h
+@@ -14,6 +14,9 @@
+ 
+ /*** typedefs(not structures) and defined constants **********************************************/
+ 
++#ifdef WITH_TABS
++#define TARGET_PANEL get_target_panel(sender == WIDGET (the_menubar) ? MENU_PANEL_IDX : -1)
++#endif
+ #define MENU_PANEL (mc_global.widget.is_right ? right_panel : left_panel)
+ #define MENU_PANEL_IDX  (mc_global.widget.is_right ? 1 : 0)
+ #define SELECTED_IS_PANEL (get_panel_type (MENU_PANEL_IDX) == view_listing)
+--- a/src/filemanager/panel.c
++++ b/src/filemanager/panel.c
+@@ -79,6 +79,8 @@
+ 
+ #include "panel.h"
+ 
++#include "../myLog.h"
++
+ /*** global variables ****************************************************************************/
+ 
+ /* The hook list for the select file function */
+@@ -109,6 +111,9 @@
+ 
+ mc_fhl_t *mc_filehighlight = NULL;
+ 
++#ifdef WITH_TABS
++GList *saved_tabs;
++#endif
+ /*** file scope macro definitions ****************************************************************/
+ 
+ #define NORMAL          0
+@@ -399,8 +404,13 @@
+ static int
+ panel_lines (const WPanel * p)
+ {
++#ifdef WITH_TABS
+     /* 3 lines are: top frame, column header, botton frame */
++    return (CONST_WIDGET (p)->lines - 3 - (panels_options.show_mini_info ? 2 : 0) - (TABS_VISIBLE(p) ? (TABS_UP(p) ? TABS_UP_VLINES : TABS_BOTTOM_VLINES) : 0) );
++#else
++    /* 3 lines are: top frame, column header, botton frame */
+     return (CONST_WIDGET (p)->lines - 3 - (panels_options.show_mini_info ? 2 : 0));
++#endif
+ }
+ 
+ /* --------------------------------------------------------------------------------------------- */
+@@ -937,6 +947,9 @@
+             ypos %= panel_lines (panel);
+ 
+         ypos += 2;              /* top frame and header */
++#ifdef WITH_TABS
++        ypos += TABS_UP (panel) ? TABS_UP_VLINES : 0;
++#endif
+         widget_gotoyx (w, ypos, offset + 1);
+     }
+ 
+@@ -988,7 +1001,11 @@
+     if (!panels_options.show_mini_info)
+         return;
+ 
++#ifdef WITH_TABS
++    widget_gotoyx (w, panel_lines (panel) + 3 + (TABS_UP (panel) ? TABS_UP_VLINES : 0), 1);
++#else
+     widget_gotoyx (w, panel_lines (panel) + 3, 1);
++#endif
+ 
+     if (panel->searching)
+     {
+@@ -1112,8 +1129,11 @@
+     {
+         const Widget *w = CONST_WIDGET (panel);
+         int y;
+-
++#ifdef WITH_TABS
++        y = panel_lines (panel) + 2 + (TABS_UP (panel) ? TABS_UP_VLINES : 0);
++#else
+         y = panel_lines (panel) + 2;
++#endif
+ 
+         tty_setcolor (NORMAL_COLOR);
+         tty_draw_hline (w->y + y, w->x + 1, ACS_HLINE, w->cols - 2);
+@@ -1264,14 +1284,17 @@
+     {
+         int y;
+ 
++#ifdef WITH_TABS
++        y = panel_lines (panel) + 2 + (TABS_UP (panel) ? TABS_UP_VLINES : 0);
++#else
+         y = panel_lines (panel) + 2;
+-
++#endif
+         widget_gotoyx (w, y, 0);
+         tty_print_alt_char (ACS_LTEE, FALSE);
+         widget_gotoyx (w, y, w->cols - 1);
+         tty_print_alt_char (ACS_RTEE, FALSE);
+     }
+-
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "PanelLines %d ; TabsVisible: %d ; TabsUp: %d",CONST_WIDGET (panel)->lines, TABS_VISIBLE(panel), TABS_UP(panel));
+     widget_gotoyx (w, 0, 1);
+     tty_print_string (panel_history_prev_item_char);
+ 
+@@ -1471,6 +1494,9 @@
+ {
+     size_t i;
+ 
++#ifdef WITH_TABS
++    destroy_tabs (p);
++#endif
+     if (panels_options.auto_save_setup)
+     {
+         char *name;
+@@ -1517,7 +1543,11 @@
+         char *str;
+ 
+         str = g_strdup_printf ("%s%s", sort_sign, Q_ (panel->sort_field->hotkey));
++#ifdef WITH_TABS
++        widget_gotoyx (panel, 1 + (TABS_UP (panel) ? TABS_UP_VLINES : 0), 1);
++#else
+         widget_gotoyx (panel, 1, 1);
++#endif
+         tty_print_string (str);
+         g_free (str);
+     }
+@@ -1557,7 +1587,7 @@
+     int i;
+     GString *format_txt;
+ 
+-    widget_gotoyx (w, 1, 1);
++    widget_gotoyx (w, 4, 1);
+     tty_getyx (&y, &x);
+     tty_setcolor (NORMAL_COLOR);
+     tty_draw_hline (y, x, ' ', w->cols - 2);
+@@ -1592,6 +1622,7 @@
+ 
+                 tty_setcolor (HEADER_COLOR);
+                 tty_print_string (str_fit_to_term (format_txt->str, fi->field_len, J_CENTER_LEFT));
++                log4c(log4ccat, LOG4C_PRIORITY_INFO, "str: %s",format_txt->str);
+             }
+             else
+             {
+@@ -3651,6 +3682,10 @@
+         show_dir (panel);
+         panel_print_header (panel);
+         adjust_top_file (panel);
++#ifdef WITH_TABS
++        draw_tabs (get_other_type () != view_listing
++                   || get_current_type () != view_listing ? panel : NULL);
++#endif
+         paint_dir (panel);
+         mini_info_separator (panel);
+         display_mini_info (panel);
+@@ -3680,6 +3715,10 @@
+         bb = find_buttonbar (h);
+         midnight_set_buttonbar (bb);
+         widget_draw (WIDGET (bb));
++#ifdef WITH_TABS
++        draw_tabs (get_other_type () != view_listing
++                   || get_current_type () != view_listing ? panel : NULL);
++#endif
+         return MSG_HANDLED;
+ 
+     case MSG_UNFOCUS:
+@@ -3816,6 +3855,10 @@
+ {
+     int last;
+ 
++#ifdef WITH_TABS
++    y -= TABS_UP(panel) ? TABS_UP_VLINES : 0;
++#endif
++
+     if (y < 0)
+         return (-1);
+ 
+@@ -3874,8 +3917,15 @@
+             }
+             break;
+         }
+-
++#ifdef WITH_TABS
++        else if (event->y == (TABS_UP(panel) ? TABS_UP_TABSVLINE : panel_lines(panel)+2))
++        {
++            process_tab_click(event->x);
++        }
++        else if (event->y == (TABS_UP(panel) ? (TABS_UP_VLINES+1) : 1))
++#else
+         if (event->y == 1)
++#endif
+         {
+             /* sort on clicked column */
+             mouse_sort_col (panel, event->x + 1);
+@@ -4337,6 +4387,19 @@
+         section = g_strdup (panel->panel_name);
+     }
+     panel_load_setup (panel, section);
++#ifdef WITH_TABS
++    if (saved_tabs != NULL)
++    {
++        panel->tabs.list = saved_tabs;
++        panel->tabs.current = saved_tabs;
++        saved_tabs = NULL;
++    }
++    else
++    {
++        create_tab (panel, TABDIR_NEXT, NULL);
++    }
++    panel->tabs.do_not_delete = 0;
++#endif
+     g_free (section);
+ 
+     /* Load format strings */
+@@ -5047,4 +5110,1255 @@
+     return res;
+ }
+ 
++#ifdef WITH_TABS
++/**
++ * Gets the new tabs direction from preferences
++ */
++TabsDirection_t get_new_tabs_direction ()
++{
++
++    if (tabs_options.open_where == BEFORE_CURRENT)
++    {
++        return TABDIR_PREV;
++    }
++    else if (tabs_options.open_where == AFTER_CURRENT)
++    {
++        return TABDIR_NEXT;
++    }
++    else if (tabs_options.open_where == AT_END)
++    {
++        return TABDIR_LAST;
++    }
++    else if (tabs_options.open_where == AT_BEGINNING)
++    {
++        return TABDIR_FIRST;
++    }
++
++    return TABDIR_LAST;
++}
++
++/**
++ * This function will create a new tab in the current panel
++ */
++void
++new_tab (WPanel * panel)
++{
++    TabsDirection_t d = get_new_tabs_direction ();
++    create_tab (panel, d, NULL);
++    change_tab (panel, d, NULL);
++    draw_tabs (panel);
++    panel->dirty = 1;
++}
++
++/**
++ * Copies the current tab from the current panel to the other Panel
++ */
++void
++copy_tab_to_other_panel (void)
++{
++    WPanel *opanel = (WPanel *) other_panel;
++    WPanel *cpanel = (WPanel *) current_panel;
++    Tab *tc, *to;
++    TabsDirection_t d = get_new_tabs_direction ();
++
++    tc = cpanel->tabs.current->data;
++    create_tab (opanel, d, NULL);
++    change_tab (opanel, d, NULL);
++    to = opanel->tabs.current->data;
++
++    if (tc->name != NULL)
++    {
++        to->name = g_new0 (char, strlen (tc->name) + 1);
++        strcpy (to->name, tc->name);
++    }
++    to->path = vfs_path_clone (cpanel->cwd_vpath);
++    do_panel_cd (opanel, to->path, cd_exact);
++    draw_tabs (opanel);
++}
++
++void
++swap_tabs (void)
++{
++    WPanel *panel1 = (WPanel *) other_panel;
++    WPanel *panel2 = (WPanel *) current_panel;
++    GList *b, *e, *d, *f;
++    // We consider the tabs on the current panel a, b, c
++    // and the tabs on the other panel d, e, f
++    // We try to change b and e.
++    // If we have only one tab on each panel, then we do switch panel.
++    // We have a special case if we have only one tab on only one of the panels.
++    // Then this algorithm will work if panel1 is the panel with only one tab
++    // If we changed the first tab of any of the panel, we have to also change the panel->tabs.list pointer
++
++    if (panel1->tabs.current->next == panel1->tabs.current
++        && panel2->tabs.current->next == panel2->tabs.current)
++    {
++        swap_panels ();
++        tty_touch_screen ();
++        repaint_screen ();
++        return;
++    }
++    else
++    {
++        if (panel2->tabs.current->next == panel2->tabs.current)
++        {
++            panel1 = (WPanel *) current_panel;
++            panel2 = (WPanel *) other_panel;
++        }
++    }
++
++    b = panel1->tabs.current;
++    ((Tab *) b->data)->path = vfs_path_clone (panel1->cwd_vpath);
++    e = panel2->tabs.current;
++    ((Tab *) e->data)->path = vfs_path_clone (panel2->cwd_vpath);
++    d = e->prev;
++    f = e->next;
++
++    if (b->prev != b)
++    {
++        b->prev->next = e;
++    }
++    e->next = b->next == b ? e : b->next;
++    if (b->next != b)
++    {
++        b->next->prev = e;
++    }
++    e->prev = b->prev == b ? e : b->prev;
++
++    d->next = b;
++    b->next = f;
++    f->prev = b;
++    b->prev = d;
++
++    panel1->tabs.current = e;
++    if (panel1->tabs.list == b)
++    {
++        panel1->tabs.list = e;
++    }
++    panel2->tabs.current = b;
++    if (panel2->tabs.list == e)
++    {
++        panel2->tabs.list = b;
++    }
++    do_panel_cd (panel1, ((Tab *) e->data)->path, cd_exact);
++    do_panel_cd (panel2, ((Tab *) b->data)->path, cd_exact);
++    change_panel ();
++    repaint_screen ();
++}
++
++/**
++ * Moves the current tab from the current panel to the other Panel
++ */
++void
++move_tab_to_other_panel (void)
++{
++    WPanel *opanel = (WPanel *) other_panel;
++    WPanel *cpanel = (WPanel *) current_panel;
++    Tab *t;
++    GList *i;
++    TabsDirection_t d = get_new_tabs_direction ();
++    int first_tab = 0;
++
++    if (cpanel->tabs.list->next == cpanel->tabs.list)
++    {
++        message (D_ERROR, MSG_ERROR, _("The current tab is the only one.\nYou cannot move it."));
++    }
++    else
++    {
++        if (cpanel->tabs.list == cpanel->tabs.current)
++        {
++            cpanel->tabs.list = cpanel->tabs.list->next;
++            first_tab = 1;
++        }
++        t = cpanel->tabs.current->data;
++        create_tab (opanel, d, (Tab *) t);
++        i = cpanel->tabs.current;
++        change_tab (cpanel, TABDIR_PREV, NULL);
++        i->prev->next = i->next;
++        i->next->prev = i->prev;
++        g_free (i);
++        i = opanel->tabs.current->next;
++        while (i != opanel->tabs.current)
++        {
++            if (i->data == t)
++            {
++                break;
++            }
++
++            i = i->next;
++        }
++        change_tab (opanel, TABDIR_ABSOLUTE, i);
++        change_panel ();
++        if (first_tab)
++        {
++            change_tab (cpanel, TABDIR_ABSOLUTE, cpanel->tabs.list);
++        }
++        repaint_screen ();
++    }
++}
++#endif
++/**
++ * This function will close a tab
++ * @return void
++ */
++void
++close_tab (WPanel * p)
++{
++    if (p->tabs.list->next == p->tabs.list)
++    {
++        message (D_ERROR, MSG_ERROR, _("The current tab is the only one.\nYou cannot close it."));
++    }
++    else
++    {
++        int first = p->tabs.current == p->tabs.list;
++        GList *b = p->tabs.current->prev;
++        GList *c = p->tabs.current;
++        GList *d = p->tabs.current->next;
++        change_tab (p, TABDIR_PREV, NULL);
++        b->next = d;
++        d->prev = b;
++
++        destroy_tab (c->data);
++        g_free (c);
++
++        if (first)
++        {
++            p->tabs.list = d;
++        }
++    }
++}
++
++/**
++ * This function renames a tab
++ * @return void
++ */
++void
++rename_tab (WPanel * p)
++{
++    Tab *t = (Tab *) p->tabs.current->data;
++    char *title = get_tab_title(p, t, 30);
++
++    char *name = input_dialog (_("Tab rename"), _("Please enter the new name:"), NULL, title,
++                               INPUT_COMPLETE_NONE);
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "rename");
++    if (name)
++    {
++        if (strlen (name))
++        {
++            t->name = g_new0 (char, strlen (name) + 1);
++            strcpy (t->name, name);
++            g_free (name);
++        }
++    }
++    widget_draw ((Widget *) p);
++}
++
++int
++get_tab_index (WPanel * p, GList * t)
++{
++    int result = 0;
++    GList *i = p->tabs.list;
++    do
++    {
++        if (i == t)
++        {
++            return result;
++        }
++        result++;
++        i = i->next;
++    }
++    while (i != p->tabs.list);
++
++    return 0;
++}
++
++/**
++ * This function goes to an arbitrary choosen tab
++ * @return void
++ */
++void
++goto_tab (WPanel * p)
++{
++    Listbox *listbox =
++        create_listbox_window (15, 60, _("Available Tabs"), "[Available Tabs Selector]");
++    GList *it = p->tabs.list;
++    int items = 0;
++    int result;
++
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "goto");
++    do
++    {
++        char *title = TAB_TITLE (p, it->data);
++        listbox_add_item (listbox->list, LISTBOX_APPEND_AT_END, 0, title, (void *) it, FALSE);
++        it = it->next;
++        items++;
++    }
++    while (it != p->tabs.list);
++
++    listbox_select_entry (listbox->list, get_tab_index (current_panel, p->tabs.current));
++
++    result = run_listbox (listbox);
++
++    if (result >= 0)
++    {
++        GList *t;
++        t = g_list_nth ((GList *) p->tabs.list, result);
++        change_tab (p, TABDIR_ABSOLUTE, t);
++    }
++}
++
++void
++create_tab (WPanel *p, TabsDirection_t direction, Tab *tab)
++{
++    GList *pTabListItem = NULL;
++    GList *newTabListItem = g_new0 (GList, 1);
++
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "create");
++    if (tab == NULL)
++    {
++        tab = g_new0 (Tab, 1);
++        tab->path = NULL;
++        tab->name = NULL;
++    }
++    newTabListItem->data = tab;
++
++    /* get the pointer of the target position */
++    if (direction == TABDIR_NEXT)
++    {
++        pTabListItem = p->tabs.current;
++    }
++    else if (direction == TABDIR_PREV)
++    {
++        pTabListItem = p->tabs.current->prev;
++    }
++    else if (direction == TABDIR_LAST || direction == TABDIR_FIRST)
++    {
++        pTabListItem = p->tabs.list ? p->tabs.list->prev : NULL;
++    }
++
++    /* tab list already exists */
++    if (pTabListItem)
++    {
++        GList *d = pTabListItem->next;
++        pTabListItem->next = newTabListItem;
++        newTabListItem->next = d;
++        d->prev = newTabListItem;
++        newTabListItem->prev = pTabListItem;
++    }
++    else
++    {
++        newTabListItem->next = newTabListItem;
++        newTabListItem->prev = newTabListItem;
++        p->tabs.current = newTabListItem;
++    }
++
++
++    if (!p->tabs.list || (direction == TABDIR_FIRST))
++    {
++        p->tabs.list = newTabListItem;
++    }
++}
++
++
++GList *
++get_tab_by_index (WPanel * p, int idx)
++{
++    int i = 0;
++    GList *t = p->tabs.list;
++
++    while (i++ < idx)
++    {
++        t = t->next;
++    }
++
++    return t;
++}
++
++RestoredTabs
++_restore_tabs (FILE * f)
++{
++    RestoredTabs result;
++    Tab *t;
++    int idx = 0;
++    int crt_idx;
++	int fscanf_items_read;
++    GList *i;
++    GList *j = NULL;
++    char *line = g_new0 (char, 1024);
++
++    result.error = 0;
++    result.list = NULL;
++    fscanf_items_read = fscanf (f, "%d\n%d\n", &result.idx, &crt_idx);
++
++    if ((crt_idx == -1) || (fscanf_items_read != 2))
++    {
++        return result;
++    }
++
++    do
++    {
++        read_line (line, 1024, f);
++        if (strcmp (line, "") && !feof (f))
++        {
++            t = g_new0 (Tab, 1);
++            if (!strcmp (line, "(null)"))
++            {
++                t->name = NULL;
++            }
++            else
++            {
++                t->name = g_new0 (char, strlen (line) + 1);
++                memcpy (t->name, line, strlen (line) + 1);
++            }
++
++            read_line (line, 1024, f);
++            if (!strcmp (line, ""))
++            {
++                result.error = 1;
++                return result;
++            }
++            t->path = vfs_path_from_str (line);
++
++            i = g_new0 (GList, 1);
++            i->data = (void *) t;
++
++            if (result.list == NULL)
++            {
++                result.list = i;
++                result.list->prev = result.list;
++                j = i;
++            }
++            i->next = result.list;
++            result.list->prev = i;
++            i->prev = j;
++            j->next = i;
++            j = i;
++
++            if (idx++ == crt_idx)
++            {
++                result.current = j;
++            }
++        }
++    }
++    while (!feof (f) && strcmp (line, "") && !result.error);
++
++    g_free (line);
++
++    return result;
++}
++
++void
++abort_restore (RestoredTabs restored)
++{
++    WPanel *tmp = g_new0 (WPanel, 1);
++    tmp->tabs.list = restored.list;
++    destroy_tabs (tmp);
++    message (D_ERROR, MSG_ERROR, _("Error restoring the tabs."));
++    g_free (tmp);
++}
++
++void
++read_line (char *line, int max, FILE * f)
++{
++	if (NULL != fgets (line, max, f))
++	{
++	    if (line[strlen (line) - 1] == '\n')
++	    {
++	        line[strlen (line) - 1] = '\0';
++	    }
++	}
++}
++void
++restore_tabs_session (char *title)
++{
++    char *file_name = g_new0 (char, strlen (tabs_options.sessions_folder) + 1 + strlen (title) + 1);
++    RestoredTabs restored1, restored2;
++    char *line = g_new0 (char, 1024);
++    Tab *t;
++
++    restored1.list = restored1.current = restored2.list = restored2.current = NULL;
++
++    sprintf (file_name, "%s/%s", tabs_options.sessions_folder, title);
++
++    if (exist_file (file_name))
++    {
++        FILE *f = fopen (file_name, "rt");
++        read_line (line, 1024, f);
++        if (strcmp (line, "[Current Panel]"))
++        {
++            abort_restore (restored1);
++            g_free (line);
++            g_free (file_name);
++            return;
++        }
++
++        restored1 = _restore_tabs (f);
++        if (restored1.error)
++        {
++            abort_restore (restored1);
++            g_free (line);
++            g_free (file_name);
++            return;
++        }
++        read_line (line, 1024, f);
++        if (strcmp (line, "[Other Panel]"))
++        {
++            abort_restore (restored1);
++            g_free (line);
++            g_free (file_name);
++            return;
++        }
++        restored2 = _restore_tabs (f);
++        if (restored2.error)
++        {
++            abort_restore (restored1);
++            abort_restore (restored2);
++            g_free (line);
++            g_free (file_name);
++            return;
++        }
++
++        fclose (f);
++        log4c(log4ccat, LOG4C_PRIORITY_INFO, "Index: %d ; %d ;",get_current_index (), get_other_index ());
++        log4c(log4ccat, LOG4C_PRIORITY_INFO, "Paneltype:  %du ; %du ;",get_panel_type (get_current_index ()), get_panel_type (get_other_index ()));
++        if (restored1.list && (get_panel_type (get_current_index ()) == view_listing))
++        {
++            destroy_tabs (current_panel);
++            current_panel->tabs.list = restored1.list;
++            current_panel->tabs.current = restored1.current;
++
++            t = (Tab *) current_panel->tabs.current->data;
++            do_panel_cd (current_panel, t->path, cd_exact);
++
++        }
++        if (restored2.list && (get_panel_type (get_other_index ()) == view_listing))
++        {
++            destroy_tabs (other_panel);
++            other_panel->tabs.list = restored2.list;
++            other_panel->tabs.current = restored2.current;
++            t = (Tab *) other_panel->tabs.current->data;
++            do_panel_cd (other_panel, t->path, cd_exact);
++        }
++
++        if (get_current_index () != restored1.idx)
++        {
++            //swap_panels ();
++            if (restored1.idx != 0)
++            {
++                //change_panel();
++            }
++        }
++    }
++    g_free (line);
++    g_free (file_name);
++}
++
++void
++_write_tabs (FILE * f, WPanel * p)
++{
++    GList *i = p->tabs.list;
++    Tab *t;
++    int crt = get_tab_index (p, p->tabs.current);
++
++    fprintf (f, "%d\n", crt);
++    do
++    {
++        t = (Tab *) i->data;
++        fprintf (f, "%s\n%s\n", t->name ? t->name : "(null)",
++                 vfs_path_as_str (i == p->tabs.current ? p->cwd_vpath : t->path));
++        i = i->next;
++    }
++    while (i != p->tabs.list);
++}
++
++void
++save_tabs_session (char *title)
++{
++    char *file_name = g_new0 (char, strlen (tabs_options.sessions_folder) + 1 + strlen (title) + 1);
++    FILE *f;
++    panel_view_mode_t t;
++    int i;
++    sprintf (file_name, "%s/%s", tabs_options.sessions_folder, title);
++
++    f = fopen (file_name, "wt");
++
++    i = get_current_index ();
++    t = get_panel_type (i);
++    fprintf (f, "[Current Panel]\n%d\n", i);
++    if (t == view_listing)
++    {
++        _write_tabs (f, current_panel);
++    }
++    else
++    {
++        fprintf (f, "-1\n");
++    }
++    i = get_other_index ();
++    t = get_panel_type (i);
++    fprintf (f, "\n[Other Panel]\n%d\n", i);
++    if (t == view_listing)
++    {
++        _write_tabs (f, other_panel);
++    }
++    else
++    {
++        fprintf (f, "-1\n");
++    }
++    fclose (f);
++    g_free (file_name);
++}
++void
++save_tabs_session_custom (void)
++{
++    char *name =
++        input_dialog (_("Save custom tabs session"), _("Please enter the session name:"), NULL, "",
++                      INPUT_COMPLETE_NONE);
++    if (name)
++    {
++        if (strlen (name))
++        {
++            save_tabs_session (name);
++        }
++
++        g_free (name);
++    }
++}
++
++void
++restore_tabs_session_custom (void)
++{
++    Listbox *listbox =
++        create_listbox_window (15, 60, _("Available Sessions"), "[Available Sessions Selector]");
++    struct dirent *entry;
++    DIR *dir;
++    char *name;
++    GList *items, *last, *current;
++    int result;
++    GList *t;
++    GList *i;
++
++    dir = opendir (tabs_options.sessions_folder);
++
++    items = NULL;
++
++    while ((entry = readdir (dir)) != NULL)
++    {
++        if (strcmp (entry->d_name, ".") && strcmp (entry->d_name, ".."))
++        {
++            name = g_new0 (char, 255);
++            memmove (name, entry->d_name, strlen (entry->d_name) + 1);
++            last = g_new0 (GList, 1);
++            last->data = name;
++            last->next = NULL;
++            if (items == NULL)
++            {
++                items = last;
++                current = last;
++            }
++            else
++            {
++                current->next = last;
++            }
++            current = last;
++            listbox_add_item (listbox->list, LISTBOX_APPEND_AT_END, 0, entry->d_name,
++                              (void *) name, FALSE);
++        }
++    }
++
++    result = run_listbox (listbox);
++
++    if (result >= 0)
++    {
++        t = g_list_nth ((GList *) items, result);
++        restore_tabs_session ((char *) t->data);
++    }
++
++    i = items;
++    while (i)
++    {
++        name = (char *) i->data;
++        i = i->next;
++        g_free (name);
++    }
++}
++
++void
++change_tab (WPanel * p, TabsDirection_t d, GList * tab)
++{
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "change");
++    if (p->tabs.current)
++    {
++        Tab *t = (Tab *) p->tabs.current->data;
++        if (t->path)
++        {
++            vfs_path_free (t->path);
++        }
++
++        //t->path = (vfs_path_t *) g_memdup(p->cwd_vpath, sizeof(vfs_path_t));
++        t->path = vfs_path_clone (p->cwd_vpath);
++
++        if (d == TABDIR_NEXT)
++        {
++            p->tabs.current = p->tabs.current->next;
++        }
++        else if (d == TABDIR_PREV)
++        {
++            p->tabs.current = p->tabs.current->prev;
++        }
++        else if (d == TABDIR_FIRST)
++        {
++            p->tabs.current = p->tabs.list;
++        }
++        else if (d == TABDIR_LAST)
++        {
++            p->tabs.current = p->tabs.list->prev;
++        }
++        else if (tab != NULL)
++        {
++            p->tabs.current = tab;
++        }
++
++        t = (Tab *) p->tabs.current->data;
++        if (t->path)
++        {
++            do_panel_cd (p, t->path, cd_exact);
++        }
++    }
++}
++
++void
++destroy_tab (Tab * t)
++{
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "destroy");
++    if (t->path)
++    {
++        vfs_path_free (t->path);
++    }
++    if (t->name)
++    {
++        g_free (t->name);
++    }
++    g_free (t);
++}
++
++void
++destroy_tabs (WPanel * p)
++{
++    GList *i;
++    Tab *t;
++    int loop;
++    if (p->tabs.list == NULL || p->tabs.do_not_delete)
++    {
++        saved_tabs = p->tabs.list;
++        p->tabs.do_not_delete = 0;
++        return;
++    }
++    loop = p->tabs.list != p->tabs.list->next;
++    p->tabs.list->prev->next = NULL;
++    do
++    {
++        i = p->tabs.list;
++        if (i)
++        {
++            t = (Tab *) i->data;
++            p->tabs.list = p->tabs.list->next;
++            destroy_tab (t);
++            g_free (i);
++        }
++    }
++    while (p->tabs.list && loop);
++    p->tabs.list = NULL;
++    p->tabs.current = NULL;
++}
++
++int
++draw_tab (char *title, int selected)
++{
++    if (selected)
++    {
++        tty_setcolor (SELECTED_COLOR);
++    }
++    tty_print_string (" ");
++    tty_print_string (title);
++    tty_print_string (" ");
++    tty_setcolor (NORMAL_COLOR);
++    tty_print_one_vline (TRUE);
++
++    return strlen (title) + 3;
++}
++
++void
++cut_title (char *title, int max)
++{
++    title[max] = '\0';
++    title[max - 1] = '.';
++    title[max - 2] = '.';
++    title[max - 3] = '.';
++}
++
++void TabMarkActive(WPanel * p, Tab * t, char *result);
++
++void TabMarkActive(WPanel * p, Tab * t, char *result)
++{
++    if (HIGHLIGHT_TAB)
++    {
++        strcat (result, "*");
++    }
++    else
++    {
++        strcat (result, " ");
++    }
++}
++
++char *
++get_tab_title (WPanel * p, Tab * t, unsigned int max)
++{
++    char *result = g_new0 (char, 255);
++    vfs_path_t *path;
++    size_t c;
++    Widget *w = (Widget *) p;
++
++    if ( (max > (unsigned int) w->cols - 5) || (max == 0))
++    {
++        max = w->cols - 5;
++    }
++    //for highlight * or space
++    max -= 1;
++
++    /* check if name was already set */
++    if (t->name)
++    {
++
++        log4c(log4ccat, LOG4C_PRIORITY_INFO, "Tabname: %s",t->name);
++        strncpy (result, t->name, max);
++        if (max != 0 && strlen (t->name) > max)
++        {
++            cut_title (result, max);
++        }
++        TabMarkActive(p, t, result);
++        return result;
++    }
++
++    if (t != p->tabs.current->data)
++    {
++        if (!t->path)
++        {
++            strcpy (result, "Error");
++            return result;
++        }
++        path = t->path;
++    }
++    else
++    {
++        path = p->cwd_vpath;
++    }
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "TabPath: %s",path->str);
++    c = vfs_path_tokens_count (path);
++    if (c == 0)
++    {
++        strcpy (result, "/");
++        TabMarkActive(p, t, result);
++        log4c(log4ccat, LOG4C_PRIORITY_INFO, "TabPath_Empty: %s",result);
++        return result;
++    }
++
++    g_free (result);
++
++
++    result = vfs_path_tokens_get (path, c - 1, 1);
++    if (max != 0 && strlen (result) > max)
++    {
++        cut_title (result, max);
++    }
++    TabMarkActive(p, t, result);
++    return result;
++}
++
++TabDisplayInfo *
++display_info (WPanel * p, Widget * w)
++{
++    int max_length = w->cols - 2;
++    TabDisplayInfo *result = g_new0 (TabDisplayInfo, 1);
++    GList *i;
++    int length = 0, dir = -1;
++    char *title;
++    char *buffer, *current = NULL, *j, *k;
++
++    result->start_tab = result->end_tab = p->tabs.current;
++    result->start_idx = 0;
++    result->end_idx = -1;
++    result->scroll = NO_SCROLL;
++
++    if (p->tabs.list->next == p->tabs.list)
++    {
++        return result;
++    }
++
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "");
++    i = p->tabs.list;
++    do
++    {
++        title = TAB_TITLE (p, i->data);
++        length += strlen (title) + 3;
++        g_free (title);
++        i = i->next;
++    }
++    while (i != p->tabs.list);
++
++    i = p->tabs.list;
++    buffer = g_new0 (char, length);
++
++    i = p->tabs.list;
++    j = buffer;
++    do
++    {
++        title = TAB_TITLE (p, i->data);
++        if (p->tabs.current == i)
++        {
++            current = j;
++        }
++        k = g_new0 (char, 2 + strlen (title));
++        strcpy (k, " ");
++        strcat (k, title);
++        strcpy (title, k);
++        strcat (title, " ");
++        memcpy (j, title, strlen (title));
++        g_free (k);
++        j += strlen (title);
++        j[0] = 0;
++        j++;
++        g_free (title);
++        i = i->next;
++    }
++    while (i != p->tabs.list);
++
++    length = strlen (current) + 3;
++    j = current;
++    k = current + strlen (j);
++
++    while (length < max_length)
++    {
++        if (dir == -1)
++        {
++            if (j != buffer)
++            {
++                length++;
++                j--;
++                if (*j == 0)
++                {
++                    result->start_tab = result->start_tab->prev;
++                }
++            }
++        }
++        else if (dir == 1)
++        {
++            if (*k != 0 || result->end_tab->next != p->tabs.list)
++            {
++                if (*k == 0)
++                {
++                    result->end_tab = result->end_tab->next;
++                }
++                k++;
++                length++;
++            }
++        }
++
++        dir *= -1;
++
++        if (j == buffer && *k == 0 && result->end_tab->next == p->tabs.list)
++        {
++            break;
++        }
++    }
++
++    if (*j == 0)
++    {
++        result->start_idx = 0;
++        if (result->start_tab != result->end_tab)
++        {
++            result->start_tab = result->start_tab->next;
++        }
++    }
++    else
++    {
++        title = TAB_TITLE (p, result->start_tab->data);
++        if (strcmp (j, " ") == 0)
++        {
++            result->start_idx = strlen (title) - 1;
++        }
++        else
++        {
++            result->start_idx = strlen (title) - strlen (j) + 1;
++            if (strlen (title) == strlen (j) - 1 && result->start_tab != p->tabs.list)
++            {
++                result->scroll = result->scroll | SCROLL_LEFT;
++            }
++        }
++        g_free (title);
++    }
++
++    if (*k == 0)
++    {
++        result->end_idx = -1;
++    }
++    else
++    {
++        title = TAB_TITLE (p, result->end_tab->data);
++        if (strcmp (k, " ") == 0)
++        {
++            result->end_idx = strlen (title);
++            result->scroll = result->scroll | SCROLL_RIGHT;
++        }
++        else
++        {
++            result->end_idx = strlen (title) - strlen (k) + 1;
++            if (result->end_idx < 0)
++            {
++                result->end_idx = 0;
++            }
++        }
++        g_free (title);
++    }
++
++    if (result->start_tab != p->tabs.list || result->start_idx > 0)
++    {
++        result->scroll = result->scroll | SCROLL_LEFT;
++    }
++
++    if (result->end_tab->next != p->tabs.list || result->end_idx != -1)
++    {
++        result->scroll = result->scroll | SCROLL_RIGHT;
++    }
++
++    g_free (buffer);
++
++    return result;
++}
++
++void
++draw_tabs (WPanel * panel)
++{
++    WPanel *p = (panel == NULL ? current_panel : panel);
++    Widget *w;
++    char *title;
++    int x, y, length;
++    GList *i;
++    TabDisplayInfo *info;
++
++    do
++    {
++        // if (current_panel->frame_size == frame_full && p != current_panel){
++        //     break;
++        // }
++        if (TABS_VISIBLE (p))
++        {
++            if (p->tabs.list == NULL)
++            {
++                break;
++            }
++            tty_setcolor (NORMAL_COLOR);
++            w = (Widget *) p;
++
++            x = w->x + 1;
++            log4c(log4ccat, LOG4C_PRIORITY_INFO, "");
++            if (!TABS_UP (p))
++            {
++                y = w->y + w->lines - 3;        //w->lines - (the_menubar->is_visible ? 2 : 3);
++                tty_draw_hline (y, x, ACS_HLINE, w->cols - 2);
++                tty_gotoyx (y, w->x);
++                tty_print_alt_char (ACS_LTEE, FALSE);
++                tty_gotoyx (y, w->x + w->cols - 1);
++                tty_print_alt_char (ACS_RTEE, FALSE);
++                tty_gotoyx (y + 1, x);
++            }
++            else
++            {
++                y = w->y;
++                tty_draw_hline (y + 1, x, ACS_HLINE, w->cols - 2);
++                tty_draw_hline (y + 3, x, ACS_HLINE, w->cols - 2);
++                tty_gotoyx (y + 1, w->x);
++                tty_print_alt_char (ACS_LTEE, FALSE);
++                tty_gotoyx (y + 1, w->x + w->cols - 1);
++                tty_print_alt_char (ACS_RTEE, FALSE);
++                tty_gotoyx (y + 3, w->x);
++                tty_print_alt_char (ACS_LTEE, FALSE);
++                tty_gotoyx (y + 3, w->x + w->cols - 1);
++                tty_print_alt_char (ACS_RTEE, FALSE);
++                tty_gotoyx (y + 2, x);
++            }
++            length = w->cols - 2;
++            info = display_info (p, w);
++            i = info->start_tab;
++            if (i)
++            {
++                do
++                {
++                    title = TAB_TITLE (p, i->data);
++                    if (i == info->start_tab && info->start_idx != 0)
++                    {
++                        int l = strlen (title) - info->start_idx;
++                        char *title2 = g_new0 (char, l + 1);
++                        memcpy (title2, title + info->start_idx, l + 1);
++                        memcpy (title, title2, strlen (title2));
++                        title[l] = '\0';
++                        g_free (title2);
++                    }
++                    if (i == info->end_tab && info->end_idx != -1)
++                    {
++                        title[info->end_idx] = '\0';
++                    }
++                    if (*title != 0)
++                    {
++                        length -= draw_tab (title, i == p->tabs.current && p == current_panel);
++                    }
++                    g_free (title);
++                    i = i->next;
++                }
++                while (i != info->end_tab->next);
++            }
++            g_free (info);
++
++            tty_print_string (str_fit_to_term (" ", length, J_LEFT));
++
++            // Draw the scroll signs
++            if ((info->scroll & SCROLL_LEFT) == SCROLL_LEFT)
++            {
++                tty_gotoyx ((TABS_UP (p) ? w->y + 2 : w->lines - 1), w->x + 1);
++                tty_print_string (panel_history_prev_item_char);
++            }
++
++            if ((info->scroll & SCROLL_RIGHT) == SCROLL_RIGHT)
++            {
++                tty_gotoyx ((TABS_UP (p) ? w->y + 2 : w->lines - 1), w->x + w->cols - 2);
++                tty_print_string (panel_history_next_item_char);
++            }
++        }
++
++        if (panel != NULL)
++        {
++            break;
++        }
++
++        if (p == other_panel)
++        {
++            p = NULL;
++        }
++        else
++        {
++            p = other_panel;
++        }
++    }
++    while (p);
++}
++
++void
++hide_tabs (void)
++{
++    WPanel *p = current_panel;
++    Widget *w = WIDGET (p);
++
++    int x = w->x + 1, y = w->lines - (the_menubar->is_visible ? 2 : 3);
++
++    tty_gotoyx (y, x);
++    tty_print_string (str_fit_to_term (" ", w->cols - 2, J_LEFT));
++    tty_gotoyx (y + 1, x);
++    tty_print_string (str_fit_to_term (" ", w->cols - 2, J_LEFT));
++}
++
++/*
++ * Processes a click on the tabbar
++ */
++void
++process_tab_click (unsigned int x)
++{
++    Widget *w = (Widget *) current_panel;
++    TabDisplayInfo *info = display_info (current_panel, w);
++    GList *i;
++    char *title, *j;
++    unsigned int n;
++
++    log4c(log4ccat, LOG4C_PRIORITY_INFO, "event_x = %u", x);
++
++    if (x == 2 && ((info->scroll & SCROLL_LEFT) == SCROLL_LEFT))
++    {
++        change_tab (current_panel, TABDIR_PREV, NULL);
++    }
++    else if (x == (unsigned int) (w->cols - 1) && ((info->scroll & SCROLL_RIGHT) == SCROLL_RIGHT))
++    {
++        change_tab (current_panel, TABDIR_NEXT, NULL);
++    }
++    else
++    {
++        n = 2;
++        for (i = info->start_tab; i != info->end_tab; i = i->next)
++        {
++            title = TAB_TITLE (current_panel, i->data);
++            if (!title)
++            {
++                strcpy(title, ((Tab *)i->data)->path->str);
++            }
++            j = title;
++            log4c(log4ccat, LOG4C_PRIORITY_INFO, "Local title: %s ; Title: %s ; Path: %s", title, ((Tab *)i->data)->name, ((Tab *)i->data)->path->str);
++            if (i == info->start_tab && info->start_idx != 0)
++            {
++                j = title + info->start_idx;
++            }
++            log4c(log4ccat, LOG4C_PRIORITY_INFO, "title = %s ; start_idx = %d", j, info->start_idx);
++            if (x < strlen (j) + 2 + n)
++            {
++                g_free (title);
++                break;
++            }
++
++            n += strlen (j) + 3;
++            g_free (title);
++        }
++
++        change_tab (current_panel, TABDIR_ABSOLUTE, i);
++    }
++    g_free (info);
++}
++
++#if 0
++void
++move_tab (WPanel * p, TabsDirection_t d)
++{
++    gpointer i;
++    if (p->tabs.list == p->tabs.list->next)
++    {
++        return;
++    }
++
++    if (d == TABDIR_PREV && p->tabs.current == p->tabs.list)
++    {
++        p->tabs.list = p->tabs.list->next;
++        draw_tabs (p);
++        return;
++    }
++
++    if (d == TABDIR_NEXT && p->tabs.current->next == p->tabs.list)
++    {
++        p->tabs.list = p->tabs.current;
++        draw_tabs (p);
++        return;
++    }
++
++    change_tab (p, TABDIR_ABSOLUTE, p->tabs.current);
++    i = p->tabs.current->data;
++    if (d == TABDIR_NEXT)
++    {
++        p->tabs.current->data = p->tabs.current->next->data;
++        p->tabs.current->next->data = i;
++    }
++    else
++    {
++        p->tabs.current->data = p->tabs.current->prev->data;
++        p->tabs.current->prev->data = i;
++    }
++
++    do_panel_cd (p, ((Tab *) p->tabs.current->data)->path, cd_exact);
++    change_tab (p, d, NULL);
++    draw_tabs (p);
++}
++#endif
+ /* --------------------------------------------------------------------------------------------- */
+--- a/src/filemanager/panel.h
++++ b/src/filemanager/panel.h
+@@ -18,6 +18,19 @@
+ 
+ /*** typedefs(not structures) and defined constants **********************************************/
+ 
++#ifdef WITH_TABS
++#define TABS_UP_TABSVLINE   2
++
++#define TABS_UP_VLINES   3
++#define TABS_BOTTOM_VLINES   2
++
++#define MAX_TAB_TITLE 30        /* 0 means full title */
++#define TABS_VISIBLE(p) (((p->tabs.list->next != p->tabs.list) || !tabs_options.hide_tabs) && ((current_panel->list_format != list_long && other_panel->list_format != list_long) || p == current_panel))
++#define TABS_UP(p) (tabs_options.bar_position == TOP && TABS_VISIBLE(p))
++#define HIGHLIGHT_TAB (t == p->tabs.current->data && p != current_panel && tabs_options.highlight_current_tab)
++#define TAB_TITLE(p, tab) get_tab_title(p, (Tab *) tab, MAX_TAB_TITLE)
++#endif
++
+ #define PANEL(x) ((WPanel *)(x))
+ #define selection(p) (&(p->dir.list[p->selected]))
+ #define DEFAULT_USER_FORMAT "half type name | size | perm"
+@@ -28,8 +41,27 @@
+ 
+ /*** enums ***************************************************************************************/
+ 
++#ifdef WITH_TABS
+ typedef enum
+ {
++    TABDIR_NEXT,
++    TABDIR_PREV,
++    TABDIR_FIRST,
++    TABDIR_LAST,
++    TABDIR_ABSOLUTE
++} TabsDirection_t;
++
++enum tabs_scroll_flags
++{
++    NO_SCROLL = 0,
++    SCROLL_LEFT = 1,
++    SCROLL_RIGHT = 2,
++    SCROLL_BOTH = 3
++};
++#endif
++
++typedef enum
++{
+     list_full,                  /* Name, size, perm/date */
+     list_brief,                 /* Name */
+     list_long,                  /* Like ls -l */
+@@ -67,6 +99,39 @@
+ 
+ /*** structures declarations (and typedefs of structures)*****************************************/
+ 
++#ifdef WITH_TABS
++typedef struct TabDisplayInfo
++{
++    GList *start_tab;
++    GList *end_tab;
++    int start_idx, end_idx;
++    enum tabs_scroll_flags scroll;
++} TabDisplayInfo;
++
++typedef struct Tab
++{
++    char *name;
++    vfs_path_t *path;
++} Tab;
++
++typedef struct TabsInfo
++{
++    GList *list;
++    GList *current;
++    int do_not_delete;
++} TabsInfo;
++
++typedef struct RestoredTabs
++{
++    GList *list;
++    GList *current;
++    int idx;
++    int error;
++} RestoredTabs;
++#endif
++
++struct format_e;
++
+ typedef struct panel_field_struct
+ {
+     const char *id;
+@@ -98,6 +163,9 @@
+     vfs_path_t *lwd_vpath;      /* Last Working Directory */
+     GList *dir_history;         /* directory history */
+     GList *dir_history_current; /* pointer to the current history item */
++#ifdef WITH_TABS
++    TabsInfo tabs;
++#endif
+     char *hist_name;            /* directory history name for history file */
+     int marked;                 /* Count of marked files */
+     int dirs_marked;            /* Count of marked directories */
+@@ -147,11 +215,56 @@
+ 
+ extern mc_fhl_t *mc_filehighlight;
+ 
++#ifdef WITH_TABS
++extern GList *saved_tabs;
++#endif
++
+ /*** declarations of public functions ************************************************************/
+ 
+ WPanel *panel_sized_empty_new (const char *panel_name, int y, int x, int lines, int cols);
+ WPanel *panel_sized_with_dir_new (const char *panel_name, int y, int x, int lines, int cols,
+                                   const vfs_path_t * vpath);
++
++/*** declarations of public functions ************************************************************/
++
++#ifdef WITH_TABS
++/*Tabs functions */
++void draw_tabs (WPanel * panel);
++void hide_tabs (void);
++void create_tab (WPanel * p, TabsDirection_t d, Tab * t);
++void change_tab (WPanel * p, TabsDirection_t d,
++                 GList * tab /*used only for absolute direction */ );
++void destroy_tab (Tab * t);
++void destroy_tabs (WPanel * p);
++char *get_tab_title (WPanel * p, Tab * t, unsigned int max);
++void save_tabs_session (char *title);
++void restore_tabs_session (char *title);
++void move_tab_to_other_panel (void);
++void copy_tab_to_other_panel (void);
++void swap_tabs (void);
++void process_tab_click (unsigned int x);
++void move_tab (WPanel * p, TabsDirection_t d);
++
++TabsDirection_t get_new_tabs_direction (void);
++void new_tab (WPanel * panel);
++void close_tab (WPanel * p);
++void rename_tab (WPanel * p);
++int get_tab_index (WPanel * p, GList * t);
++GList *get_tab_by_index (WPanel * p, int idx);
++RestoredTabs _restore_tabs (FILE * f);
++void abort_restore (RestoredTabs restored);
++void save_tabs_session_custom (void);
++void restore_tabs_session_custom (void);
++void _write_tabs (FILE * f, WPanel * p);
++void read_line (char *line, int max, FILE * f);
++void goto_tab (WPanel * p);
++void cut_title (char *title, int max);
++TabDisplayInfo *display_info (WPanel * p, Widget * w);
++int draw_tab (char *title, int selected);
++
++void set_panel_dirbox_yoffset(int offset);
++/*End tabs functions */
++#endif
+ 
+ void panel_clean_dir (WPanel * panel);
+ 

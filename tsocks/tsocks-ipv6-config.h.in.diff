@@ -1,0 +1,219 @@
+--- config.h.in
++++ config.h.in
+@@ -1,88 +1,160 @@
+-/* config.h.in.  Generated automatically from configure.in by autoheader.  */
++/* config.h.in.  Generated from configure.ac by autoheader.  */
+ 
+-/* Define if you have the ANSI C header files.  */
+-#undef STDC_HEADERS
+-
+-/* Allow tsocks to generate messages to stderr when errors are
+-encountered, this is really important and should only be disabled if
+-you're REALLY sure. It can also be turned off at run time, see the man
+-page for details */
+-#undef ALLOW_MSG_OUTPUT
+-
+-/* Allow TSOCKS_CONF_FILE in environment to specify config file 
+-location */
++/* Allow TSOCKS_CONF_FILE in environment to specify config file location */
+ #undef ALLOW_ENV_CONFIG
+ 
+-/* Use _GNU_SOURCE to define RTLD_NEXT, mostly for RH7 systems */
+-#undef USE_GNU_SOURCE
+-
+-/* dlopen() the old libc to get connect() instead of RTLD_NEXT, 
+-hopefully shouldn't be needed */
+-#undef USE_OLD_DLSYM
+-
+-/* path to library containing connect(), needed if USE_OLD_DLSYM is enabled */
+-#undef LIBCONNECT
++/* Allow tsocks to generate messages to stderr when errors are encountered,
++   this is really important and should only be disabled if you're REALLY sure.
++   It can also be turned off at run time, see the man page for details */
++#undef ALLOW_MSG_OUTPUT
+ 
+-/* path to libc, needed if USE_OLD_DLSYM is enabled */
+-#undef LIBC
++/* Prototype and function header for close function */
++#undef CLOSE_SIGNATURE
+ 
+-/* Configure the system resolver to use TCP queries on startup, this
+-allows socksified DNS */
+-#undef USE_SOCKS_DNS
++/* Location of configuration file (typically /etc/tsocks.conf) */
++#undef CONF_FILE
+ 
+ /* Prototype and function header for connect function */
+ #undef CONNECT_SIGNATURE
+ 
+-/* The type of socket structure pointer to use to call the 
+- * real connect */
++/* The type of socket structure pointer to use to call the real connect */
+ #undef CONNECT_SOCKARG
+ 
+-/* Prototype and function header for select function */
+-#undef SELECT_SIGNATURE
+-
+-/* Prototype and function header for poll function */
+-#undef POLL_SIGNATURE
++/* We use strsep which isn't on all machines, but we provide our own
++   definition of it for those which don't have it, this causes us to define
++   our version */
++#undef DEFINE_STRSEP
++
++/* Enable ipv6 interception in tsocks */
++#undef ENABLE_IPV6
++
++/* Prototype and function header for getpeername function */
++#undef GETPEERNAME_SIGNATURE
++
++/* Detect if dup2 is available, otherwise we use fcntl */
++#undef HAVE_DUP2
++
++/* We need the getaddrinfo() function to do dns lookups in tsocks or in
++   inspectsocks */
++#undef HAVE_GETADDRINFO
+ 
+-/* Prototype and function header for close function */
+-#undef CLOSE_SIGNATURE
++/* We need the gethostbyname() function to do dns lookups in tsocks or in
++   inspectsocks */
++#undef HAVE_GETHOSTBYNAME
+ 
+-/* Work out which function we have for conversion from string IPs to 
+-numerical ones */
++/* Work out which function we have for conversion from string IPs to numerical
++   ones */
+ #undef HAVE_INET_ADDR
++
++/* Work out which function we have for conversion from string IPs to numerical
++   ones */
+ #undef HAVE_INET_ATON
+ 
+-/* Allow the use of DNS names in the socks configuration file for socks
+-servers. This doesn't work if socksified DNS is enabled for obvious
+-reasons, it also introduces overhead, but people seem to want it */
+-#define HOSTNAMES 0
++/* Work out which function we have for conversion from numerical IPs to string
++   ones */
++#undef HAVE_INET_NTOA
++
++/* Work out which function we have for conversion from numerical IPs to string
++   ones */
++#undef HAVE_INET_NTOP
++
++/* Work out which function we have for conversion from string IPs to numerical
++   ones */
++#undef HAVE_INET_PTON
+ 
+-/* We need the gethostbyname() function to do dns lookups in tsocks or 
+-in inspectsocks */
+-#undef HAVE_GETHOSTBYNAME
++/* Define to 1 if you have the <inttypes.h> header file. */
++#undef HAVE_INTTYPES_H
+ 
+-/* Location of configuration file (typically /etc/tsocks.conf) */
+-#undef CONF_FILE 
++/* Define to 1 if you have the `dl' library (-ldl). */
++#undef HAVE_LIBDL
++
++/* Define to 1 if you have the `socket' library (-lsocket). */
++#undef HAVE_LIBSOCKET
++
++/* Define to 1 if you have the <memory.h> header file. */
++#undef HAVE_MEMORY_H
++
++/* Define to 1 if you have the <stdint.h> header file. */
++#undef HAVE_STDINT_H
+ 
+-/* Define if you have the strcspn function.  */
++/* Define to 1 if you have the <stdlib.h> header file. */
++#undef HAVE_STDLIB_H
++
++/* Define to 1 if you have the `strcspn' function. */
+ #undef HAVE_STRCSPN
+ 
+-/* Define if you have the strdup function.  */
++/* Define to 1 if you have the `strdup' function. */
+ #undef HAVE_STRDUP
+ 
+-/* Define if you have the strerror function.  */
++/* Define to 1 if you have the `strerror' function. */
+ #undef HAVE_STRERROR
+ 
+-/* Define if you have the strspn function.  */
++/* Define to 1 if you have the <strings.h> header file. */
++#undef HAVE_STRINGS_H
++
++/* Define to 1 if you have the <string.h> header file. */
++#undef HAVE_STRING_H
++
++/* Define to 1 if you have the `strspn' function. */
+ #undef HAVE_STRSPN
+ 
+-/* Define if you have the strtol function.  */
++/* Define to 1 if you have the `strtol' function. */
+ #undef HAVE_STRTOL
+ 
+-/* Define if you have the <unistd.h> header file.  */
++/* Define to 1 if you have the <sys/stat.h> header file. */
++#undef HAVE_SYS_STAT_H
++
++/* Define to 1 if you have the <sys/types.h> header file. */
++#undef HAVE_SYS_TYPES_H
++
++/* Define to 1 if you have the <unistd.h> header file. */
+ #undef HAVE_UNISTD_H
+ 
+-/* Define if you have the dl library (-ldl).  */
+-#undef HAVE_LIBDL
++/* Allow the use of DNS names in the socks configuration file for socks
++   servers. This doesn't work if socksified DNS is enabled for obvious
++   reasons, it also introduces overhead, but people seem to want it */
++#undef HOSTNAMES
+ 
+-/* Define if you have the socket library (-lsocket).  */
+-#undef HAVE_LIBSOCKET
++/* Path to libc, needed if USE_OLD_DLSYM is enabled */
++#undef LIBC
++
++/* Path to library containing connect(), needed if USE_OLD_DLSYM is enabled */
++#undef LIBCONNECT
++
++/* Define to the address where bug reports for this package should be sent. */
++#undef PACKAGE_BUGREPORT
++
++/* Define to the full name of this package. */
++#undef PACKAGE_NAME
++
++/* Define to the full name and version of this package. */
++#undef PACKAGE_STRING
++
++/* Define to the one symbol short name of this package. */
++#undef PACKAGE_TARNAME
++
++/* Define to the home page for this package. */
++#undef PACKAGE_URL
++
++/* Define to the version of this package. */
++#undef PACKAGE_VERSION
++
++/* Prototype and function header for poll function */
++#undef POLL_SIGNATURE
++
++/* Prototype and function header for select function */
++#undef SELECT_SIGNATURE
++
++/* Define to 1 if you have the ANSI C header files. */
++#undef STDC_HEADERS
++
++/* Use _GNU_SOURCE to define RTLD_NEXT, mostly for RH7 systems */
++#undef USE_GNU_SOURCE
++
++/* dlopen() the old libc to get connect() instead of RTLD_NEXT, hopefully
++   shouldn't be needed */
++#undef USE_OLD_DLSYM
++
++/* Configure the system resolver to use TCP queries on startup, this allows
++   socksified DNS */
++#undef USE_SOCKS_DNS

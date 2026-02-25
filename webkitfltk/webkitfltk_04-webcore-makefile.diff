@@ -1,0 +1,27 @@
+--- a/Source/WebCore/Makefile
++++ b/Source/WebCore/Makefile
+@@ -2623,7 +2623,7 @@
+ OBJ := $(OBJ:.cc=.o)
+ 
+ CXXFLAGS += -I .. -I . -I ../WTF
+-CXXFLAGS += -std=gnu++11
++CXXFLAGS += -std=c++03
+ CXXFLAGS += -DBUILDING_FLTK__
+ CXXFLAGS += -D_GLIBCXX_USE_SCHED_YIELD -D_GLIBCXX_USE_NANOSLEEP
+ CXXFLAGS += $(shell icu-config --cppflags)
+@@ -2647,7 +2647,6 @@
+ 	-I Modules/speech \
+ 	-I Modules/streams \
+ 	-I Modules/vibration \
+-	-I Modules/webaudio \
+ 	-I Modules/webdatabase \
+ 	-I Modules/websockets \
+ 	-I accessibility \
+@@ -2713,7 +2712,6 @@
+ 	-I platform/sql \
+ 	-I platform/text \
+ 	-I platform/text/icu \
+-	-I plugins \
+ 	-I rendering \
+ 	-I rendering/line \
+ 	-I rendering/mathml \

@@ -1,0 +1,12 @@
+--- a/libtransmission/metainfo.c
++++ b/libtransmission/metainfo.c
+@@ -573,7 +575,9 @@
+   for (i=0; i<inf->trackerCount; i++)
+     {
+       tr_free (inf->trackers[i].announce);
++		//memset (inf->trackers[i].announce, '\0', sizeof (tr_info));
+       tr_free (inf->trackers[i].scrape);
++		//memset (inf->trackers[i].scrape, '\0', sizeof (tr_info));
+     }
+   tr_free (inf->trackers);
+ 

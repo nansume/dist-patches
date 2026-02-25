@@ -1,0 +1,89 @@
+=============== original (transmission-i2p) ===============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+===========================================================
+
+====== patch (i2p-libtransmission-makefile-in.diff) =======
+Maintainer: Artem Slepnev "Shellgen"
+Description: add support i2p
+Ver: transmission-2.94
+Date: 2018-06-20 01:00 UTC
+===========================================================
+--- a/libtransmission/Makefile.in  2018-05-01 17:21:30.000000000 +0000
++++ b/libtransmission/Makefile.in  2018-06-20 01:01:01.000000000 +0000
+@@ -160,14 +160,14 @@
+ @CRYPTO_USE_POLARSSL_TRUE@	crypto-utils-polarssl.$(OBJEXT)
+ am_libtransmission_a_OBJECTS = announcer.$(OBJEXT) \
+ 	announcer-http.$(OBJEXT) announcer-udp.$(OBJEXT) \
+-	bandwidth.$(OBJEXT) bitfield.$(OBJEXT) blocklist.$(OBJEXT) \
++	bandwidth.$(OBJEXT) base32.$(OBJEXT) bitfield.$(OBJEXT) blocklist.$(OBJEXT) \
+ 	cache.$(OBJEXT) clients.$(OBJEXT) completion.$(OBJEXT) \
+ 	ConvertUTF.$(OBJEXT) crypto.$(OBJEXT) crypto-utils.$(OBJEXT) \
+ 	crypto-utils-fallback.$(OBJEXT) error.$(OBJEXT) \
+ 	fdlimit.$(OBJEXT) file.$(OBJEXT) handshake.$(OBJEXT) \
+ 	history.$(OBJEXT) inout.$(OBJEXT) list.$(OBJEXT) log.$(OBJEXT) \
+ 	magnet.$(OBJEXT) makemeta.$(OBJEXT) metainfo.$(OBJEXT) \
+-	natpmp.$(OBJEXT) net.$(OBJEXT) peer-io.$(OBJEXT) \
++	natpmp.$(OBJEXT) net.$(OBJEXT) neti2p.$(OBJEXT) peer-io.$(OBJEXT) \
+ 	peer-mgr.$(OBJEXT) peer-msgs.$(OBJEXT) platform.$(OBJEXT) \
+ 	platform-quota.$(OBJEXT) port-forwarding.$(OBJEXT) \
+ 	ptrarray.$(OBJEXT) quark.$(OBJEXT) resume.$(OBJEXT) \
+@@ -198,7 +198,8 @@
+ am_bitfield_test_OBJECTS = bitfield-test.$(OBJEXT) $(am__objects_8)
+ bitfield_test_OBJECTS = $(am_bitfield_test_OBJECTS)
+ am__DEPENDENCIES_1 =
+-am__DEPENDENCIES_2 = ./libtransmission.a $(am__DEPENDENCIES_1)
++am__DEPENDENCIES_2 = ./libtransmission.a $(am__DEPENDENCIES_1) \
++	$(top_builddir)/third-party/libbob/libbob.a
+ bitfield_test_DEPENDENCIES = $(am__DEPENDENCIES_2)
+ AM_V_lt = $(am__v_lt_@AM_V@)
+ am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
+@@ -853,11 +854,11 @@
+ 
+ noinst_LIBRARIES = libtransmission.a
+ libtransmission_a_SOURCES = announcer.c announcer-http.c \
+-	announcer-udp.c bandwidth.c bitfield.c blocklist.c cache.c \
++	announcer-udp.c bandwidth.c base32.c bitfield.c blocklist.c cache.c \
+ 	clients.c completion.c ConvertUTF.c crypto.c crypto-utils.c \
+ 	crypto-utils-fallback.c error.c fdlimit.c file.c handshake.c \
+ 	history.c inout.c list.c log.c magnet.c makemeta.c metainfo.c \
+-	natpmp.c net.c peer-io.c peer-mgr.c peer-msgs.c platform.c \
++	natpmp.c net.c neti2p.c peer-io.c peer-mgr.c peer-msgs.c platform.c \
+ 	platform-quota.c port-forwarding.c ptrarray.c quark.c resume.c \
+ 	rpcimpl.c rpc-server.c session.c stats.c torrent.c \
+ 	torrent-ctor.c torrent-magnet.c tr-dht.c tr-lpd.c tr-udp.c \
+@@ -870,6 +871,7 @@
+   announcer.h \
+   announcer-common.h \
+   bandwidth.h \
++  base32.h \
+   bitfield.h \
+   blocklist.h \
+   cache.h \
+@@ -931,6 +933,7 @@
+ 
+ apps_ldadd = \
+   ./libtransmission.a  \
++  $(top_builddir)/third-party/libbob/libbob.a \
+   @LIBUPNP_LIBS@ \
+   @LIBNATPMP_LIBS@ \
+   @INTLLIBS@ \
+@@ -1162,6 +1165,7 @@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/announcer-udp.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/announcer.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bandwidth.Po@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/base32.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bitfield-test.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bitfield.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/blocklist-test.Po@am__quote@
+@@ -1201,6 +1205,7 @@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/move-test.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/natpmp.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/net.Po@am__quote@
++@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/neti2p.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/peer-io.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/peer-mgr.Po@am__quote@
+ @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/peer-msgs-test.Po@am__quote@

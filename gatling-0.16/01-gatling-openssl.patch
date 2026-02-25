@@ -1,0 +1,43 @@
+SSL and dietlibc March 2018
+https://at.magma-soft.at/sw/blog/posts/SSL_and_dietlibc_March_2018/
+ gatling with openssl-1.1.0g
+
+  Apply the following patch to gatlings ssl.c file.
+
+Index: ssl.c
+===================================================================
+a/ssl.c  01 Feb 2018 02:06:18 -0000   1.26
+b/ssl.c  28 Mar 2018 16:28:18 -0000
+-------------------------------------------------------------------
+RCS file: /cvs/gatling/ssl.c,v
+retrieving revision 1.26
+diff -u -r1.26 ssl.c
+===================================================================
+--- a/ssl.c
++++ b/ssl.c
+@@ -8,6 +8,7 @@
+ #include <fcntl.h>
+ #include <openssl/ssl.h>
+ #include <openssl/engine.h>
++#include <openssl/err.h>
+ #include <ctype.h>
+ #include <sys/time.h>
+ #include <sys/stat.h>
+@@ -325,7 +326,7 @@
+   if (!library_inited) {
+     library_inited=1;
+     SSL_library_init();
+-    ENGINE_load_builtin_engines();
++//    ENGINE_load_builtin_engines();
+     SSL_load_error_strings();
+   }
+   if (!(ctx=SSL_CTX_new(SSLv23_client_method()))) return -1;
+@@ -354,7 +355,7 @@
+
+ void free_tls_memory() {
+   SSL_CTX_free(ctx);
+-  ENGINE_cleanup();
++//  ENGINE_cleanup();
+   CRYPTO_cleanup_all_ex_data();
+   ASN1_STRING_TABLE_cleanup();
+   ERR_free_strings();

@@ -1,0 +1,79 @@
+====== original patch (libunique-1.1.6-G_CONST_RETURN.patch) ======
+From 557b0e5045c9eadb556ce11e16965cf0d0787438 Mon Sep 17 00:00:00 2001
+From: Stef Walter <stefw@collabora.co.uk>
+Date: Tue, 14 Jun 2011 12:33:45 +0100
+Subject: [PATCH] Remove G_CONST_RETURN usage, now that its gone in glib.
+https://bugzilla.gnome.org/show_bug.cgi?id=652545
+[Alexandre Rostovtsev <tetromino@gmail.com>: backported to unique-1.1]
+Description: G_CONST_RETURN - remove
+https://github.com/mateslackbuilds/msb/blob/master/deps/libunique/libunique-1.1.6-G_CONST_RETURN.patch
+===================================================================
+
+============ patch (gtk+-2.18.7-G_CONST_RETURN.diff) ==============
+Fix: update patch
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: G_CONST_RETURN - remove
+Date: 2018-01-01 01:01 UTC
+===================================================================
+--- a/gdk/gdk.h
++++ b/gdk/gdk.h
+@@ -80,7 +80,7 @@
+ #endif /* GDK_DISABLE_DEPRECATED */
+ gchar*	  gdk_set_locale	   	(void);
+ 
+-G_CONST_RETURN char *gdk_get_program_class (void);
++const char *gdk_get_program_class (void);
+ void                 gdk_set_program_class (const char *program_class);
+ 
+ /* Push and pop error handlers for X errors
+@@ -94,7 +94,7 @@
+ #endif /* GDK_DISABLE_DEPRECATED */
+ 
+ gchar*	                  gdk_get_display		(void);
+-G_CONST_RETURN gchar*	  gdk_get_display_arg_name	(void);
++const gchar*	  gdk_get_display_arg_name	(void);
+ 
+ #if !defined (GDK_DISABLE_DEPRECATED) || defined (GTK_COMPILATION)
+ /* Used by gtk_input_add_full () */
+--- a/gdk/gdkdisplay.h
++++ b/gdk/gdkdisplay.h
+@@ -109,7 +109,7 @@
+ {
+   GObjectClass parent_class;
+   
+-  G_CONST_RETURN gchar *     (*get_display_name)   (GdkDisplay *display);
++  const gchar *     (*get_display_name)   (GdkDisplay *display);
+   gint			     (*get_n_screens)      (GdkDisplay *display);
+   GdkScreen *		     (*get_screen)         (GdkDisplay *display,
+ 						    gint        screen_num);
+@@ -141,7 +141,7 @@
+ GType       gdk_display_get_type (void) G_GNUC_CONST;
+ GdkDisplay *gdk_display_open                (const gchar *display_name);
+ 
+-G_CONST_RETURN gchar * gdk_display_get_name (GdkDisplay *display);
++const gchar * gdk_display_get_name (GdkDisplay *display);
+ 
+ gint        gdk_display_get_n_screens      (GdkDisplay  *display);
+ GdkScreen * gdk_display_get_screen         (GdkDisplay  *display,
+--- a/gdk-pixbuf/gdk-pixbuf-core.h
++++ b/gdk-pixbuf/gdk-pixbuf-core.h
+@@ -257,7 +257,7 @@
+ /* Transform an image to agree with its embedded orientation option / tag */
+ GdkPixbuf *gdk_pixbuf_apply_embedded_orientation (GdkPixbuf *src);
+ 
+-G_CONST_RETURN gchar * gdk_pixbuf_get_option (GdkPixbuf   *pixbuf,
++const gchar * gdk_pixbuf_get_option (GdkPixbuf   *pixbuf,
+                                               const gchar *key);
+ 
+ 
+--- a/gdk/directfb/gdkdisplay-directfb.c
++++ b/gdk/directfb/gdkdisplay-directfb.c
+@@ -190,7 +190,7 @@
+ 	_gdk_display=GDK_DISPLAY_DFB(display);
+ }
+ 
+-G_CONST_RETURN gchar *
++const gchar *
+ gdk_display_get_name (GdkDisplay *display)
+ {
+   return gdk_get_display_arg_name ();

@@ -1,0 +1,25 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+==== patch (i2p-libtransmission_quark-test_c.diff) ====
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.84 - transmission-2.94
+Date: 2018-06-19 01:00 UTC
+=======================================================
+--- a/libtransmission/quark-test.c
++++ b/libtransmission/quark-test.c
+@@ -16,7 +16,8 @@
+       const char * str;
+ 
+       str = tr_quark_get_string (i, &len);
++		printf("%s\n",str);
+       check_int_eq (strlen(str), len);
+       check (tr_quark_lookup (str, len, &q));
+       check_int_eq (i, q);
+     }

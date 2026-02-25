@@ -1,0 +1,18 @@
+--- a/configure.ac	1970-01-01 00:00:00.000000000 +0000
++++ b/configure.ac	1970-01-01 00:00:00.000000000 +0000
+@@ -115,6 +115,7 @@
+ fi
+ 
+ AC_SEARCH_LIBS(cos, [m])
++AC_SEARCH_LIBS([bob_create_context], [bob])
+ AC_SEARCH_LIBS([socket], [socket net])
+ AC_SEARCH_LIBS([gethostbyname], [nsl bind])
+ PKG_CHECK_MODULES(OPENSSL, [openssl >= $OPENSSL_MINIMUM], , [CHECK_SSL()])
+@@ -509,6 +511,7 @@
+                  libtransmission/Makefile
+                  utils/Makefile
+                  third-party/Makefile
++                 third-party/libbob/Makefile
+                  third-party/dht/Makefile
+                  third-party/libutp/Makefile
+                  third-party/libnatpmp/Makefile

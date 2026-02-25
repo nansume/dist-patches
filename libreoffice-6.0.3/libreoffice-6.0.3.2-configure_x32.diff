@@ -1,0 +1,29 @@
+======================================================================
+====== original patch (libreoffice-6.0.3.2-x32-configure.patch) ======
+======================================================================
+app-office/libreoffice-6.0.3.2 with ABI_X86=x32 fails to build
+https://bugs.gentoo.org/show_bug.cgi?id=664058
+==================================
+Author: camper
+Date: 2018-08-19 15:06 UTC
+Description: x32-configure
+https://bugs.gentoo.org/attachment.cgi?id=544034
+
+======================================================================
+==== change patch (libreoffice-6.0.3.2-x32-configure.patch) ==========
+======================================================================
+fix: remove ^M - msdos (conv: msdos --> unix)
+Maintainer: Artjom Slepnjov "Shellgen"
+Date: 2019-05-08 16:12 UTC
+
+======================================================================
+--- a/m4/ax_boost_base.m4
++++ b/m4/ax_boost_base.m4
+@@ -94,6 +94,7 @@
+     if test $ax_arch = x86_64 -o $ax_arch = ppc64 -o $ax_arch = ppc64le -o $ax_arch = s390x -o $ax_arch = sparc64 -o $ax_arch = aarch64; then
+         libsubdirs="lib64 lib lib64"
+     fi
++    case $host_os in linux-*x32) libsubdirs="libx32 lib libx32";; esac
+ 
+     dnl first we check the system location for boost libraries
+     dnl this location is chosen if boost libraries are installed with the --layout=system option

@@ -1,0 +1,26 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+===== patch (i2p-libtransmission_peer-mgr-h.diff) =====
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.84 - transmission-2.94
+Date: 2018-06-19 01:00 UTC
+=======================================================
+--- a/libtransmission/peer-mgr.h
++++ b/libtransmission/peer-mgr.h
+@@ -117,7 +117,8 @@
+                                              size_t                compactLen,
+                                              const uint8_t       * added_f,
+                                              size_t                added_f_len,
+-                                             size_t              * setme_pex_count);
++                                             size_t              * setme_pex_count,
++                                             bool                  i2penabled);
+ 
+ tr_pex *     tr_peerMgrCompact6ToPex        (const void          * compact,
+                                              size_t                compactLen,

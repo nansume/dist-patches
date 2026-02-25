@@ -1,0 +1,29 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-libtransmission-quark-h.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: ? - transmission-2.94
+Date: 2018-06-25 01:00 UTC
+=======================================================
+--- a/libtransmission/quark.h
++++ b/libtransmission/quark.h
+@@ -140,6 +140,12 @@
+   TR_KEY_haveValid,
+   TR_KEY_honorsSessionLimits,
+   TR_KEY_host,
++  TR_KEY_I2P_BOB_PORT,
++  TR_KEY_I2P_ENABLED,
++  TR_KEY_I2P_PROXY_PORT,
++  TR_KEY_I2P_ROUTER,
++  TR_KEY_I2P_TUNNEL_MODE,
++  TR_KEY_i2p_pex,
+   TR_KEY_id,
+   TR_KEY_idle_limit,
+   TR_KEY_idle_mode,

@@ -1,0 +1,22 @@
+--- a/site-packages/portage/package/ebuild/fetch.py	1970-01-01 00:00:00.000000000 +0000
++++ b/site-packages/portage/package/ebuild/fetch.py	1970-01-01 00:00:00.000000000 +0000
+@@ -749,8 +749,7 @@
+ 				# this message is shown only after we know that
+ 				# the file is not already fetched
+ 				if not has_space:
+-					writemsg(_("!!! Insufficient space to store %s in %s\n") % \
+-						(myfile, mysettings["DISTDIR"]), noiselevel=-1)
++					True
+ 
+ 					if has_space_superuser:
+ 						writemsg(_("!!! Insufficient privileges to use "
+@@ -1159,8 +1158,7 @@
+ 				writemsg(_("Warning: No mirrors available for file"
+ 					" '%s'\n") % (myfile), noiselevel=-1)
+ 			else:
+-				writemsg(_("!!! Couldn't download '%s'. Aborting.\n") % myfile,
+-					noiselevel=-1)
++				True
+ 
+ 			if listonly:
+ 				failed_files.add(myfile)

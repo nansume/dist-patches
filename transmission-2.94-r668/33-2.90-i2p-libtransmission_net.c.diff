@@ -1,0 +1,289 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-libtransmission_net.c.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.90 - transmission-2.94
+Date: 2018-06-20 01:00 UTC
+=======================================================
+--- a/libtransmission/net.c
++++ b/libtransmission/net.c
+@@ -32,7 +32,8 @@
+ #ifdef _WIN32
+  #include <ws2tcpip.h>
+ #else
+- #include <netinet/tcp.h>       /* TCP_CONGESTION */
++ #include <netinet/in.h>
++ #include <arpa/inet.h>       /* TCP_CONGESTION */
+ #endif
+ 
+ #include <event2/util.h>
+@@ -42,11 +43,22 @@
+ #include "transmission.h"
+ #include "fdlimit.h" /* tr_fdSocketClose () */
+ #include "net.h"
++#include "neti2p.h"
+ #include "peer-io.h" /* tr_peerIoAddrStr () FIXME this should be moved to net.h */
+ #include "session.h" /* tr_sessionGetPublicAddress () */
+ #include "tr-utp.h" /* tr_utpSendTo () */
+ #include "log.h"
+ #include "utils.h" /* tr_time (), tr_logAddDebug () */
++#include "session.h"
++#include <stdio.h>
++#include <errno.h>
++#include <stdlib.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <sys/stat.h>
++#include <signal.h>
++#include <sys/socket.h>
++#include <strings.h>
+ 
+ #ifndef IN_MULTICAST
+ #define IN_MULTICAST(a) (((a) & 0xf0000000) == 0xe0000000)
+@@ -77,6 +89,14 @@
+     if (addr->type == TR_AF_INET)
+         return evutil_inet_ntop (AF_INET, &addr->addr, buf, buflen);
+     else
++        if (addr->type == TR_AF_INET6)
++        return evutil_inet_ntop (AF_INET6, &addr->addr, buf, buflen);
++        else if( addr->type == TR_AF_INETI2P )
++            {
++                memset(buf,0,buflen);
++                memcpy(buf,&addr->addr.addrI2P, buflen ); //516 error with detail.c
++                return buf;
++            }
+         return evutil_inet_ntop (AF_INET6, &addr->addr, buf, buflen);
+ }
+ 
+@@ -89,7 +109,7 @@
+ const char *
+ tr_address_to_string (const tr_address * addr)
+ {
+-    static char buf[INET6_ADDRSTRLEN];
++    static char buf[517];
+     return tr_address_to_string_with_buf (addr, buf, sizeof (buf));
+ }
+ 
+@@ -105,6 +125,14 @@
+         if ((ok = evutil_inet_pton (AF_INET6, src, &dst->addr) == 1))
+             dst->type = TR_AF_INET6;
+ 
++    if (!ok) // Lets check if src is an i2p address
++        if ((ok = strstr( src , ".i2p" )) == 1)
++            {
++                memset(dst,0,sizeof(tr_address));
++                dst->type=TR_AF_INETI2P;
++                memcpy(&dst->addr.addrI2P,src,516); //516 ?
++            }
++
+     return ok;
+ }
+ 
+@@ -118,7 +146,7 @@
+ int
+ tr_address_compare (const tr_address * a, const tr_address * b)
+ {
+-    static const int sizes[2] = { sizeof (struct in_addr), sizeof (struct in6_addr) };
++    static const int sizes[3] = { sizeof (struct in_addr), sizeof (struct in6_addr), sizeof(struct inI2P_addr) };
+ 
+     /* IPv6 addresses are always "greater than" IPv4 */
+     if (a->type != b->type)
+@@ -209,7 +237,7 @@
+         memcpy (sockaddr, &sock4, sizeof (sock4));
+         return sizeof (struct sockaddr_in);
+     }
+-    else
++    else if (addr->type == TR_AF_INET6)
+     {
+         struct sockaddr_in6 sock6;
+         memset (&sock6, 0, sizeof (sock6));
+@@ -229,12 +257,15 @@
+                       bool                clientIsSeed)
+ {
+     static const int domains[NUM_TR_AF_INET_TYPES] = { AF_INET, AF_INET6 };
+-    tr_socket_t             s;
++    tr_socket_t             s = -1;
+     struct sockaddr_storage sock;
+-    socklen_t               addrlen;
++    socklen_t               addrlen = sizeof(int);
+     const tr_address      * source_addr;
+-    socklen_t               sourcelen;
++    socklen_t               sourcelen = sizeof(int);
+     struct sockaddr_storage source_sock;
++    struct sockaddr_in serv_addr;
++    struct hostent *server;
++    struct in_addr ipv4addr;
+     char err_buf[512];
+ 
+     assert (tr_address_is_valid (addr));
+@@ -242,6 +273,11 @@
+     if (!tr_address_is_valid_for_peers (addr, port))
+         return TR_BAD_SOCKET; /* -EINVAL */
+ 
++    if (addr->type == TR_AF_INETI2P && tr_sessionGetI2PEnabled (session) == true)
++        s = tr_fdSocketCreate (session, domains[TR_AF_INET], SOCK_STREAM);
++    else
++    if (tr_sessionGetI2PEnabled (session) != true)
++
+     s = tr_fdSocketCreate (session, domains[addr->type], SOCK_STREAM);
+     if (s == TR_BAD_SOCKET)
+         return TR_BAD_SOCKET;
+@@ -259,6 +295,35 @@
+         return TR_BAD_SOCKET;
+     }
+ 
++    if (addr->type == TR_AF_INETI2P && tr_sessionGetI2PEnabled (session) == true)
++{
++        if (inet_pton(AF_INET, session->I2PRouter, &ipv4addr) != 1)
++        {
++            tr_logAddError ("I2P router address is incorrect: %s", session->I2PRouter);
++            tr_netClose (session, s);
++            return -1;
++        }
++        server = gethostbyaddr(&ipv4addr, sizeof ipv4addr, AF_INET);
++        bzero((char *) &serv_addr, sizeof(serv_addr));
++        serv_addr.sin_family = AF_INET;
++        if (server != NULL) {
++            bcopy((char *)server->h_addr,
++                (char *)&serv_addr.sin_addr.s_addr,
++                server->h_length);
++        } else {
++            tr_logAddInfo ("Cannot get domain name for the I2P router address: %s", session->I2PRouter);
++            bcopy((char *)&ipv4addr,
++                (char *)&serv_addr.sin_addr.s_addr,
++                sizeof ipv4addr);
++        }
++        serv_addr.sin_port = htons(session->public_peer_port-1);
++    memcpy(&sock,&serv_addr,sizeof(serv_addr));
++    addrlen = sizeof(serv_addr);
++}
++    else
++    if (addr->type != TR_AF_INETI2P && tr_sessionGetI2PEnabled (session) != true)
++
++{
+     addrlen = setup_sockaddr (addr, port, &sock);
+ 
+     /* set source address */
+@@ -273,6 +338,7 @@
+         tr_netClose (session, s);
+         return TR_BAD_SOCKET; /* -errno */
+     }
++}
+ 
+     if ((connect (s, (struct sockaddr *) &sock,
+                   addrlen) < 0)
+@@ -292,6 +358,35 @@
+         tr_netClose (session, s);
+         s = TR_BAD_SOCKET; /* -tmperrno */
+     }
++    else if (tr_sessionGetI2PEnabled (session) == true && addr->type == TR_AF_INETI2P)
++    {
++            int bytes = 0;
++            fd_set writefd;
++            struct timeval timeout;
++            char  adresse[518];
++            int sizeaddr;
++
++    // let's wait for socket to become avaiable
++         FD_ZERO(&writefd);
++         FD_SET(s,&writefd);
++
++         timeout.tv_sec=2;
++         timeout.tv_usec=5000;
++
++         select(s+1, NULL, &writefd, NULL, &timeout);
++
++    // We are connected to outbound tunnel, lets send i2p address to initialize bob tunnel
++         sprintf(adresse, "%s\n",tr_address_to_string(addr));
++         sizeaddr = strlen(adresse);
++         if( ( bytes=send(s,adresse,sizeaddr,0) ) != sizeaddr)
++         {
++             tr_logAddError (_( "Failed to establish peer connection, write endpoint key (%d bytes written) failed with reason: %s."),bytes,strerror(errno));
++             tr_netClose( session, s );
++             s = -sockerrno;
++         }
++         else
++             tr_logAddDebug(_( "Connected to: %s\n"),tr_address_to_string(addr));
++    }
+ 
+     tr_logAddDeep (__FILE__, __LINE__, NULL, "New OUTGOING connection %"TR_PRI_SOCK" (%s)",
+                    s, tr_peerIoAddrStr (addr, port));
+@@ -310,9 +405,45 @@
+   if (tr_address_is_valid_for_peers (addr, port))
+     {
+       struct sockaddr_storage ss;
+-      const socklen_t sslen = setup_sockaddr (addr, port, &ss);
+-      ret = UTP_Create (tr_utpSendTo, session, (struct sockaddr*)&ss, sslen);
++      struct sockaddr_in serv_addr;
++      struct hostent *server;
++      struct in_addr ipv4addr;
++      socklen_t sslen;
++      char  adresse[518];
++      int sizeaddr;
++
++    if(addr->type == TR_AF_INETI2P && tr_sessionGetI2PEnabled (session) == true){
++        if (inet_pton(AF_INET, session->I2PRouter, &ipv4addr) != 1) {
++            tr_logAddError ("I2P router address is incorrect: %s", session->I2PRouter);
++            return -1;
++        }
++        server = gethostbyaddr(&ipv4addr, sizeof ipv4addr, AF_INET);
++        bzero((char *) &serv_addr, sizeof(serv_addr));
++        serv_addr.sin_family = AF_INET;
++        if (server != NULL) {
++            bcopy((char *)server->h_addr,
++                (char *)&serv_addr.sin_addr.s_addr,
++                server->h_length);  // cannot work, just implemented for test now
++        } else {
++            tr_logAddInfo ("Cannot get domain name for the I2P router address: %s", session->I2PRouter);
++            bcopy((char *)&ipv4addr,
++                (char *)&serv_addr.sin_addr.s_addr,
++                sizeof ipv4addr);
++        }
++    sprintf(adresse, "%s\n", tr_address_to_string(addr));
++    sizeaddr = strlen(adresse);
++// ret = UTP_Create (tr_utpSendTo,session, (struct sockaddr*)&addr, sizeof(addr));
++    ret = UTP_Create (tr_utpSendTo,session, (struct sockaddr*)&serv_addr, sizeof(serv_addr));
++    tr_utpSendTo(session, (unsigned char*)adresse,sizeaddr,
++            (struct sockaddr*)&serv_addr, sizeof(serv_addr));
++        printf("message %s\n",adresse);
+     }
++    else if (tr_sessionGetI2PEnabled (session) != true)
++    {
++    sslen = setup_sockaddr ( addr, port, &ss);
++        ret = UTP_Create (tr_utpSendTo, session, (struct sockaddr*)&ss, sslen);
++    }
++  }
+ 
+   return ret;
+ }
+@@ -431,11 +562,13 @@
+               tr_address  * addr,
+               tr_port     * port)
+ {
+-    tr_socket_t fd = tr_fdSocketAccept (session, b, addr, port);
++    tr_socket_t fd;
+ 
++    fd = tr_fdSocketAccept (session, b, addr, port);
+     if (fd != TR_BAD_SOCKET && evutil_make_socket_nonblocking (fd) < 0) {
+         tr_netClose (session, fd);
+         fd = TR_BAD_SOCKET;
++        tr_logAddDebug("tr_netAccept %s  closed socket %d\n",tr_peerIoAddrStr (addr, (int)port), b);
+     }
+ 
+     return fd;
+@@ -654,6 +787,8 @@
+ bool
+ tr_address_is_valid_for_peers (const tr_address * addr, tr_port port)
+ {
++  if (addr->type == TR_AF_INETI2P)
++    return true;
+     return (port != 0)
+         && (tr_address_is_valid (addr))
+         && (!isIPv6LinkLocalAddress (addr))

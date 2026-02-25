@@ -1,0 +1,96 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+=== patch (i2p-libtransmission_peer-io.c.diff) ===
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.90 - transmission-2.94
+Date: 2018-06-20 01:00 UTC
+=======================================================
+--- a/libtransmission/peer-io.c
++++ b/libtransmission/peer-io.c
+@@ -22,6 +22,7 @@
+ #include "bandwidth.h"
+ #include "log.h"
+ #include "net.h"
++#include "neti2p.h"
+ #include "peer-common.h" /* MAX_BLOCK_SIZE */
+ #include "peer-io.h"
+ #include "trevent.h" /* tr_runInEventThread () */
+@@ -627,6 +628,10 @@
+     tr_bandwidthSetPeer (&io->bandwidth, io);
+     dbgmsg (io, "bandwidth is %p; its parent is %p", (void*)&io->bandwidth, (void*)parent);
+     dbgmsg (io, "socket is %"TR_PRI_SOCK", utp_socket is %p", socket, (void*)utp_socket);
++    dbgmsg (io, "isIncoming %"TR_PRI_SOCK"", io->isIncoming);
++
++    if (io->isIncoming == true)
++        printf ("isIncoming %"TR_PRI_SOCK" adresse %s\n",io->isIncoming, io->addr.addr.addrI2P.addr);
+ 
+     if (io->socket != TR_BAD_SOCKET) {
+         io->event_read = event_new (session->event_base,
+@@ -682,6 +687,16 @@
+     assert (tr_address_is_valid (addr));
+     assert (torrentHash);
+ 
++    if ( addr->type == TR_AF_INETI2P && tr_netI2PGetMyEndPointKey(session) != NULL) {
++        const char *myEndpointkey=tr_netI2PGetMyEndPointKey(session);
++        if ( memcmp( &addr->addr, myEndpointkey, sizeof(inI2P_addr) ) == 0 ) {
++            dbgmsg(NULL,"Connection to peer: OURSELF!");
++            return NULL;
++    } else {
++        tr_logAddDebug(_("Connection to peer: OK, Not ourself!"));
++    }
++        }
++
+     if (utp)
+         utp_socket = tr_netOpenPeerUTPSocket (session, addr, port, isSeed);
+ 
+@@ -785,6 +800,9 @@
+ static void
+ io_close_socket (tr_peerIo * io)
+ {
++    tr_session * session;
++    session = tr_peerIoGetSession (io);
++
+     if (io->socket != TR_BAD_SOCKET) {
+         tr_netClose (io->session, io->socket);
+         io->socket = TR_BAD_SOCKET;
+@@ -886,7 +904,10 @@
+ const char*
+ tr_peerIoAddrStr (const tr_address * addr, tr_port port)
+ {
+-    static char buf[512];
++    static char buf[1024];
++    if ( addr->type == TR_AF_INETI2P )
++        tr_snprintf( buf, sizeof( buf ), "%s", tr_address_to_string( addr ));
++    else if (addr->type == TR_AF_INET)
+     tr_snprintf (buf, sizeof (buf), "[%s]:%u", tr_address_to_string (addr), ntohs (port));
+     return buf;
+ }
+@@ -987,6 +1009,12 @@
+     assert (tr_isPeerIo (io));
+ 
+     if ((io->peerIdIsSet = peer_id != NULL))
++{
++    if (tr_sessionGetI2PEnabled (io->session) == true && peer_id[0] == 0
++        && peer_id[2] == 0  && peer_id[4] == 0  && peer_id[6] == 0 && peer_id[8] == 0)
++        memcpy (io->peerId, peer_id + 9, 20);
++    else
+         memcpy (io->peerId, peer_id, 20);
++}
+     else
+         memset (io->peerId, 0, 20);
+ }
+@@ -1003,6 +1029,7 @@
+      * being large enough to hold the next 20 seconds' worth of input,
+      * or a few blocks, whichever is bigger.
+      * It's okay to tweak this as needed */
++    const double maxBlockSize = 16 * 1024; /* 16 KiB is from BT spec */
+     const unsigned int currentSpeed_Bps = tr_bandwidthGetPieceSpeed_Bps (&io->bandwidth, now, TR_UP);
+     const unsigned int period = 15u; /* arbitrary */
+     /* the 3 is arbitrary; the .5 is to leave room for messages */

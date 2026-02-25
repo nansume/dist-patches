@@ -1,0 +1,73 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+====== patch (i2p-libtransmission_tr-dht-c.diff) ======
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.84 - transmission-2.94
+Date: 2018-06-25 01:00 UTC
+=======================================================
+--- a/libtransmission/tr-dht.c
++++ b/libtransmission/tr-dht.c
+@@ -247,6 +247,7 @@
+             if (i == 0)
+                 tr_logAddNamedInfo ("DHT",
+                         "Attempting bootstrap from dht.transmissionbt.com");
++        if (tr_sessionGetI2PEnabled (session) != true)
+             bootstrap_from_name ("dht.transmissionbt.com", 6881,
+                                  bootstrap_af (session));
+         }
+@@ -313,6 +314,7 @@
+     }
+ 
+     rc = dht_init (ss->udp_socket, ss->udp6_socket, myid, NULL);
++
+     if (rc < 0)
+         goto fail;
+ 
+@@ -368,6 +370,22 @@
+ 
+         tr_logAddNamedInfo ("DHT", "Saving %d (%d + %d) nodes", n, num, num6);
+ 
++    if(tr_sessionGetI2PEnabled (ss) == true)
++    {
++        j = 0;
++        for (i=0; i<num; ++i) {
++            memcpy (compact + j, &sins[i].sin_addr, 32);
++            memcpy (compact + j + 4, &sins[i].sin_port, 2);
++            j += 34;
++        }
++        tr_variantInitDict (&benc, 3);
++        tr_variantDictAddRaw (&benc, TR_KEY_id, myid, 20);
++        if (num > 0)
++            tr_variantDictAddRaw (&benc, TR_KEY_nodes, compact, num * 34);
++    }
++    else
++    {
++
+         j = 0;
+         for (i=0; i<num; ++i) {
+             memcpy (compact + j, &sins[i].sin_addr, 4);
+@@ -386,6 +404,7 @@
+             tr_variantDictAddRaw (&benc, TR_KEY_nodes, compact, num * 6);
+         if (num6 > 0)
+             tr_variantDictAddRaw (&benc, TR_KEY_nodes6, compact6, num6 * 18);
++    }
+         dat_file = tr_buildPath (ss->configDir, "dht.dat", NULL);
+         tr_variantToFile (&benc, TR_VARIANT_FMT_BENC, dat_file);
+         tr_variantFree (&benc);
+@@ -526,7 +545,8 @@
+             size_t i, n;
+             tr_pex * pex;
+             if (event == DHT_EVENT_VALUES)
+-                pex = tr_peerMgrCompactToPex (data, data_len, NULL, 0, &n);
++                pex = tr_peerMgrCompactToPex (data, data_len, NULL, 0, &n,
++                                              tr_sessionGetI2PEnabled (session));
+             else
+                 pex = tr_peerMgrCompact6ToPex (data, data_len, NULL, 0, &n);
+             for (i=0; i<n; ++i)

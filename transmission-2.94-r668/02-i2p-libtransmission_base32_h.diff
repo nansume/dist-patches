@@ -1,0 +1,29 @@
+============= original (transmission-i2p) =============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+=======================================================
+
+====== patch (i2p-libtransmission-base32-h.diff) ======
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.81 - transmission-2.94
+Date: 2018-06-25 23:17 UTC
+=======================================================
+--- a/dev/null
++++ b/libtransmission/base32.h
+@@ -0,0 +1,12 @@
++#ifndef _BASE32_H_
++#define _BASE32_H_
++
++#include <stdint.h>
++
++int base32_decode(const uint8_t *encoded, uint8_t *result, int bufSize)
++    __attribute__((visibility("hidden")));
++int base32_encode(const uint8_t *data, int length, uint8_t *result,
++                  int bufSize)
++    __attribute__((visibility("hidden")));
++
++#endif /* _BASE32_H_ */

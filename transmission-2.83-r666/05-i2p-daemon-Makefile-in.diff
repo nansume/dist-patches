@@ -1,0 +1,30 @@
+--- a/daemon/Makefile.in	1970-01-01 00:00:00.000000000 +0000
++++ b/daemon/Makefile.in	1970-01-01 00:00:00.000000000 +0000
+@@ -102,7 +102,8 @@
+ transmission_daemon_OBJECTS = $(am_transmission_daemon_OBJECTS)
+ transmission_daemon_LDADD = $(LDADD)
+ transmission_daemon_DEPENDENCIES =  \
+-	$(top_builddir)/libtransmission/libtransmission.a
++	$(top_builddir)/libtransmission/libtransmission.a \
++	$(top_builddir)/third-party/libbob/libbob.a
+ AM_V_lt = $(am__v_lt_@AM_V@)
+ am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
+ am__v_lt_0 = --silent
+@@ -111,7 +112,8 @@
+ transmission_remote_OBJECTS = $(am_transmission_remote_OBJECTS)
+ transmission_remote_LDADD = $(LDADD)
+ transmission_remote_DEPENDENCIES =  \
+-	$(top_builddir)/libtransmission/libtransmission.a
++	$(top_builddir)/libtransmission/libtransmission.a \
++	$(top_builddir)/third-party/libbob/libbob.a
+ AM_V_P = $(am__v_P_@AM_V@)
+ am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
+ am__v_P_0 = false
+@@ -417,6 +419,7 @@
+ 
+ LDADD = \
+     $(top_builddir)/libtransmission/libtransmission.a \
++    $(top_builddir)/third-party/libbob/libbob.a \
+     @LIBUPNP_LIBS@ \
+     @LIBNATPMP_LIBS@ \
+     @DHT_LIBS@ \

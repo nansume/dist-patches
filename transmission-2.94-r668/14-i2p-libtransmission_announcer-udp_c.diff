@@ -1,0 +1,45 @@
+=============== original (transmission-i2p) ===============
+Author: COMiX, l-n-s, etc
+Description: transmission-i2p
+Ver: >=transmission-2.82
+Date: 2016-08-14
+https://github.com/l-n-s/transmission-i2p
+===========================================================
+
+==== patch (i2p-libtransmission-announcer-udp-c.diff) =====
+Maintainer: Artjom Slepnjov "Shellgen"
+Description: add support i2p
+Ver: transmission-2.82 - transmission-2.94
+Date: 2018-06-19 19:29 UTC
+===========================================================
+--- a/libtransmission/announcer-udp.c
++++ b/libtransmission/announcer-udp.c
+@@ -385,7 +385,8 @@
+ }
+ 
+ static void
+-on_announce_response (struct tau_announce_request  * request,
++on_announce_response (tr_session *session,
++                      struct tau_announce_request  * request,
+                       tau_action_t                   action,
+                       struct evbuffer              * buf)
+ {
+@@ -403,7 +404,8 @@
+         resp->pex = tr_peerMgrCompactToPex (evbuffer_pullup (buf, -1),
+                                             evbuffer_get_length (buf),
+                                             NULL, 0,
+-                                            &request->response.pex_count);
++                                            &request->response.pex_count,
++                                            tr_sessionGetI2PEnabled (session));
+         tau_announce_request_finished (request);
+     }
+     else
+@@ -914,7 +916,7 @@
+             if (req->sent_at && (transaction_id == req->transaction_id)) {
+                 dbgmsg (tracker->key, "%"PRIu32" is an announce request!", transaction_id);
+                 tr_ptrArrayRemove (reqs, j);
+-                on_announce_response (req, action_id, buf);
++                on_announce_response (session,req, action_id, buf);
+                 tau_announce_request_free (req);
+                 evbuffer_free (buf);
+                 return true;

@@ -1,0 +1,15 @@
+--- a/libtransmission/announcer-common.h	1970-01-01 00:00:00.000000000 +0000
++++ b/libtransmission/announcer-common.h	1970-01-01 00:00:00.000000000 +0000
+@@ -211,6 +211,12 @@
+   /* IPv6 peers that we acquired from the tracker */
+   struct tr_pex * pex6;
+ 
++  /* number of items in the 'i2p_pex' field */
++  size_t pexi2p_count;
++
++  /* I2P peers that we acquired from the tracker */
++  struct tr_pex * pexi2p;
++
+   /* human-readable error string on failure, or NULL */
+   char * errmsg;
+ 
